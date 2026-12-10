@@ -1,16 +1,16 @@
 ﻿import type { Actions, PageServerLoad } from './$types';
 import { db, ensureDb, todayISO } from '#lib/server/db';
-import { fail } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ url }) => {
 	await ensureDb();
 	const tab = url.searchParams.get('tab') || 'sales';
-	const [purchasesRes, salesRes, yarnsRes, productsRes, ordersRes] = await Promise.all([
+	const [purchasesRes, salesRes, yarnsRes, productsRes, ordersRes, customersRes] = await Promise.all([
 		db.execute(`SELECT p.*, y.name as yarn_name, y.unit as yarn_unit FROM purchases p LEFT JOIN yarns y ON y.id = p.yarn_id ORDER BY p.date DESC, p.id DESC LIMIT 100`),
-		db.execute(`SELECT s.*, o.customer_name as order_customer FROM sales s LEFT JOIN orders o ON o.id = s.order_id ORDER BY s.date DESC, s.id DESC LIMIT 100`),
+		db.execute(`SELECT s.*, o.customer_name as order_customer, c.first_name as cust_first, c.last_name as cust_last FROM sales s LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.date DESC, s.id DESC LIMIT 100`),
 		db.execute(`SELECT id, name, unit, color, quantity, cost_per_unit FROM yarns ORDER BY name ASC`),
 		db.execute(`SELECT id, title, default_price, ready_stock, product_type FROM products ORDER BY title ASC`),
-		db.execute(`SELECT id, customer_name, product_notes, total_price FROM orders WHERE status IN ('New','In Progress','Ready','Delivered') ORDER BY id DESC LIMIT 100`)
+		db.execute(`SELECT id, customer_name, product_notes, total_price, customer_id FROM orders WHERE status IN ('New','In Progress','Ready','Delivered') ORDER BY id DESC LIMIT 100`),
+		db.execute(`SELECT id, first_name, last_name, contact FROM customers ORDER BY first_name ASC, last_name ASC`)
 	]);
 
 	const monthStart = new Date();
@@ -19,15 +19,14 @@ export const load: PageServerLoad = async ({ url }) => {
 	const monthSpend = (purchasesRes.rows as any[]).filter((r) => String(r.date) >= ms).reduce((a, r) => a + Number(r.total_cost || 0), 0);
 
 	return {
-		tab,
-		today: todayISO(),
+		tab, today: todayISO(),
 		purchases: purchasesRes.rows as any[],
 		sales: salesRes.rows as any[],
 		yarns: yarnsRes.rows as any[],
 		products: productsRes.rows as any[],
 		orders: ordersRes.rows as any[],
-		monthSales,
-		monthSpend
+		customers: customersRes.rows as any[],
+		monthSales, monthSpend
 	};
 };
 
@@ -42,7 +41,6 @@ export const actions: Actions = {
 		const total_cost = Number(fd.get('total_cost') || 0);
 		const notes = String(fd.get('notes') || '').trim() || null;
 
-		// inline yarn creation
 		let yarnId: number | null = null;
 		const yarnMode = String(fd.get('yarn_mode') || 'existing');
 		if (yarnMode === 'new') {
@@ -59,22 +57,18 @@ export const actions: Actions = {
 		}
 
 		if (!id) {
-			// new purchase: increment stock and update cost
-			await db.execute({ sql: `INSERT INTO purchases (date, supplier, yarn_id, quantity, total_cost, notes) VALUES (?,?,?,?,?,?)`,
-				args: [date, supplier, yarnId, quantity, total_cost, notes] });
+			await db.execute({ sql: `INSERT INTO purchases (date, supplier, yarn_id, quantity, total_cost, notes) VALUES (?,?,?,?,?,?)`, args: [date, supplier, yarnId, quantity, total_cost, notes] });
 			if (yarnId && quantity > 0) {
 				const unitCost = total_cost / quantity;
 				await db.execute({ sql: `UPDATE yarns SET quantity = quantity + ?, cost_per_unit = ? WHERE id = ?`, args: [quantity, unitCost, yarnId] });
 			}
 		} else {
-			// edit: adjust stock by delta (simple approach: reverse old, apply new)
 			const old = await db.execute({ sql: `SELECT yarn_id, quantity FROM purchases WHERE id = ?`, args: [Number(id)] });
 			const oldRow = old.rows[0] as any;
 			if (oldRow?.yarn_id && Number(oldRow.quantity) > 0) {
 				await db.execute({ sql: `UPDATE yarns SET quantity = MAX(0, quantity - ?) WHERE id = ?`, args: [Number(oldRow.quantity), Number(oldRow.yarn_id)] });
 			}
-			await db.execute({ sql: `UPDATE purchases SET date=?, supplier=?, yarn_id=?, quantity=?, total_cost=?, notes=? WHERE id=?`,
-				args: [date, supplier, yarnId, quantity, total_cost, notes, Number(id)] });
+			await db.execute({ sql: `UPDATE purchases SET date=?, supplier=?, yarn_id=?, quantity=?, total_cost=?, notes=? WHERE id=?`, args: [date, supplier, yarnId, quantity, total_cost, notes, Number(id)] });
 			if (yarnId && quantity > 0) {
 				const unitCost = total_cost / quantity;
 				await db.execute({ sql: `UPDATE yarns SET quantity = quantity + ?, cost_per_unit = ? WHERE id = ?`, args: [quantity, unitCost, yarnId] });
@@ -105,23 +99,23 @@ export const actions: Actions = {
 		const product_id = productIdRaw ? Number(productIdRaw) : null;
 		const product_name = String(fd.get('product_name') || '').trim() || null;
 		const quantity = Math.max(1, Number(fd.get('quantity') || 1));
+		const total_amount = Number(fd.get('total_amount') || 0);
 		const amount_received = Number(fd.get('amount_received') || 0);
 		const payment_mode = String(fd.get('payment_mode') || '').trim() || null;
 		const payment_status = String(fd.get('payment_status') || 'Paid');
+		const customerIdRaw = String(fd.get('customer_id') || '').trim();
+		const customer_id = customerIdRaw ? Number(customerIdRaw) : null;
 
 		if (!id) {
-			await db.execute({ sql: `INSERT INTO sales (date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status) VALUES (?,?,?,?,?,?,?,?)`,
-				args: [date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status] });
-			// decrement ready stock for ready-made product
+			await db.execute({ sql: `INSERT INTO sales (date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status, customer_id, total_amount) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+				args: [date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status, customer_id, total_amount] });
 			if (product_id) {
 				const p = await db.execute({ sql: `SELECT product_type FROM products WHERE id=?`, args: [product_id] });
-				const pt = (p.rows[0] as any)?.product_type;
-				if (pt === 'Ready-Made') {
+				if ((p.rows[0] as any)?.product_type === 'Ready-Made') {
 					await db.execute({ sql: `UPDATE products SET ready_stock = MAX(0, ready_stock - ?) WHERE id=?`, args: [quantity, product_id] });
 				}
 			}
 		} else {
-			// simple edit: reverse old product decrement then apply new
 			const old = await db.execute({ sql: `SELECT product_id, quantity FROM sales WHERE id=?`, args: [Number(id)] });
 			const oldRow = old.rows[0] as any;
 			if (oldRow?.product_id) {
@@ -130,8 +124,8 @@ export const actions: Actions = {
 					await db.execute({ sql: `UPDATE products SET ready_stock = ready_stock + ? WHERE id=?`, args: [Number(oldRow.quantity || 1), Number(oldRow.product_id)] });
 				}
 			}
-			await db.execute({ sql: `UPDATE sales SET date=?, order_id=?, product_id=?, product_name=?, quantity=?, amount_received=?, payment_mode=?, payment_status=? WHERE id=?`,
-				args: [date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status, Number(id)] });
+			await db.execute({ sql: `UPDATE sales SET date=?, order_id=?, product_id=?, product_name=?, quantity=?, amount_received=?, payment_mode=?, payment_status=?, customer_id=?, total_amount=? WHERE id=?`,
+				args: [date, order_id, product_id, product_name, quantity, amount_received, payment_mode, payment_status, customer_id, total_amount, Number(id)] });
 			if (product_id) {
 				const p = await db.execute({ sql: `SELECT product_type FROM products WHERE id=?`, args: [product_id] });
 				if ((p.rows[0] as any)?.product_type === 'Ready-Made') {
@@ -157,5 +151,3 @@ export const actions: Actions = {
 		return { ok: true };
 	}
 };
-
-

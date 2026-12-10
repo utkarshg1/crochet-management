@@ -5,7 +5,7 @@
 	let { data }: PageProps = $props();
 
 	const statuses = ['All', 'New', 'In Progress', 'Ready', 'Delivered', 'Cancelled'] as const;
-	const channels = ['Instagram', 'WhatsApp', 'Craft Fair', 'Walk-in', 'Other'] as const;
+	const channels = ['Instagram', 'WhatsApp', 'Commission', 'Craft Fair', 'Walk-in', 'Other'] as const;
 
 	let showForm = $state(false);
 	let editing: any = $state(null);
@@ -13,6 +13,7 @@
 
 	// form fields
 	let fId = $state('');
+	let fCustomerId = $state('');
 	let fName = $state('');
 	let fChannel = $state('');
 	let fNotes = $state('');
@@ -21,30 +22,40 @@
 	let fTotal = $state(0);
 	let fStatus = $state('New');
 
+	// convert form
+	let cAmount = $state(0);
+	let cStatus = $state('Paid');
+
 	function openNew() {
 		editing = null;
-		fId = ''; fName = ''; fChannel = ''; fNotes = ''; fDue = ''; fAdvance = 0; fTotal = 0; fStatus = 'New';
+		fId = ''; fCustomerId=''; fName = ''; fChannel = ''; fNotes = ''; fDue = ''; fAdvance = 0; fTotal = 0; fStatus = 'New';
 		showForm = true;
 	}
 	function openEdit(o: any) {
 		editing = o;
-		fId = String(o.id); fName = o.customer_name || ''; fChannel = o.contact_channel || '';
+		fId = String(o.id); fCustomerId = o.customer_id ? String(o.customer_id) : ''; fName = o.customer_name || ''; fChannel = o.contact_channel || '';
 		fNotes = o.product_notes || ''; fDue = o.due_date || ''; fAdvance = Number(o.advance_paid || 0);
 		fTotal = Number(o.total_price || 0); fStatus = o.status || 'New';
 		showForm = true;
 	}
+	function openConvert(o: any) {
+		showConvert = o;
+		cAmount = Number(o.total_price || 0);
+		cStatus = 'Paid';
+	}
 	function close() { showForm = false; }
 
-	function formatDate(d: string | null) {
-		if (!d) return '';
-		return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-	}
-	function money(n: number) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0); }
-	function pillClass(s: string) {
-		return s === 'New' ? 'pill-new' : s === 'In Progress' ? 'pill-progress' : s === 'Ready' ? 'pill-ready' : s === 'Delivered' ? 'pill-delivered' : 'pill-cancelled';
+	function onCustomerChange() {
+		const c = data.customers.find((x: any) => String(x.id) === String(fCustomerId));
+		if (c) fName = [c.first_name, c.last_name].filter(Boolean).join(' ');
 	}
 
+	function formatDate(d: string | null) { if (!d) return ''; return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+	function money(n: number) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0); }
+	function pillClass(s: string) { return s === 'New' ? 'pill-new' : s === 'In Progress' ? 'pill-progress' : s === 'Ready' ? 'pill-ready' : s === 'Delivered' ? 'pill-delivered' : 'pill-cancelled'; }
 	const filteredCount = $derived(data.orders.length);
+	const cTotal = $derived(showConvert ? Number(showConvert.total_price || 0) : 0);
+	const cPending = $derived(Math.max(0, cTotal - Number(cAmount || 0)));
 </script>
 
 <div class="page">
@@ -84,11 +95,7 @@
 						</div>
 						<span class="pill {pillClass(o.status)}">{o.status}</span>
 					</div>
-
-					{#if o.product_notes}
-						<p class="order-notes">{o.product_notes}</p>
-					{/if}
-
+					{#if o.product_notes}<p class="order-notes">{o.product_notes}</p>{/if}
 					<div class="order-money">
 						<span>Total <strong>{money(o.total_price)}</strong></span>
 						<span class="muted">·</span>
@@ -97,7 +104,6 @@
 							<span class="balance">Balance {money(Number(o.total_price) - Number(o.advance_paid))}</span>
 						{/if}
 					</div>
-
 					<div class="order-actions">
 						<button class="btn btn-soft btn-sm" type="button" onclick={() => openEdit(o)}>Edit</button>
 						<form method="POST" action="?/addTaskForOrder" use:enhance>
@@ -108,10 +114,9 @@
 							<button class="btn btn-soft btn-sm" type="submit">+ To-do</button>
 						</form>
 						{#if o.status !== 'Delivered' && o.status !== 'Cancelled'}
-							<button class="btn btn-soft btn-sm" type="button" onclick={() => (showConvert = o)}>Convert to sale</button>
+							<button class="btn btn-soft btn-sm" type="button" onclick={() => openConvert(o)}>Convert to sale</button>
 						{/if}
 					</div>
-
 					<div class="status-row">
 						<span class="muted" style="font-size:11px;font-weight:700;">Move to:</span>
 						<div class="chips">
@@ -139,10 +144,18 @@
 		<div class="sheet">
 			<div class="sheet-handle"></div>
 			<h2 class="sheet-title">{editing ? 'Edit order' : 'New order'}</h2>
-			<form method="POST" action="?/save" class="sheet-form" use:enhance={() => {
-				return async ({ update }) => { await update(); close(); };
-			}}>
+			<form method="POST" action="?/save" class="sheet-form" use:enhance={() => { return async ({ update }) => { await update(); close(); }; }}>
 				<input type="hidden" name="id" value={fId} />
+				<div class="field">
+					<label for="o-cust">Customer (from list)</label>
+					<select id="o-cust" class="input" name="customer_id" bind:value={fCustomerId} onchange={onCustomerChange}>
+						<option value="">— Select or type below —</option>
+						{#each data.customers as c}
+							<option value={c.id}>{c.first_name} {c.last_name || ''}{c.contact ? ` (${c.contact})` : ''}</option>
+						{/each}
+					</select>
+					<p class="muted" style="font-size:11px;margin:4px 0 0;">Manage customers in the Customers tab.</p>
+				</div>
 				<div class="field">
 					<label for="o-name">Customer name / handle *</label>
 					<input id="o-name" class="input" name="customer_name" bind:value={fName} required placeholder="e.g. Priya / @priya.knits" />
@@ -184,11 +197,7 @@
 				</div>
 				<div class="sheet-actions">
 					{#if editing}
-						<button type="button" class="btn btn-danger" onclick={() => {
-							if (!confirm('Delete this order?')) return;
-							const f = document.getElementById('delete-order-form');
-							if (f) (f as HTMLFormElement).requestSubmit();
-						}}>Delete</button>
+						<button type="button" class="btn btn-danger" onclick={() => { if (!confirm('Delete this order?')) return; (document.getElementById('delete-order-form') as HTMLFormElement).requestSubmit(); }}>Delete</button>
 					{/if}
 					<button type="button" class="btn btn-soft" onclick={close}>Cancel</button>
 					<button type="submit" class="btn btn-primary">Save</button>
@@ -211,29 +220,38 @@
 			<p class="muted" style="margin:-6px 0 14px;font-size:13px;">Mark <strong>{showConvert.customer_name}</strong>'s order as delivered and record the sale.</p>
 			<form method="POST" action="?/convertToSale" class="sheet-form" use:enhance={() => { return async ({ update }) => { await update(); showConvert = null; }; }}>
 				<input type="hidden" name="id" value={showConvert.id} />
+				<input type="hidden" name="customer_id" value={showConvert.customer_id || ''} />
 				<input type="hidden" name="product_name" value={showConvert.product_notes || 'Custom order'} />
+				<input type="hidden" name="total_amount" value={cTotal} />
 				<div class="field">
 					<label for="c-date">Date</label>
 					<input id="c-date" class="input" type="date" name="date" value={data.today} />
 				</div>
 				<div class="field">
-					<label for="c-amt">Amount received (₹)</label>
-					<input id="c-amt" class="input" type="number" min="0" step="1" name="amount" value={Number(showConvert.total_price) || 0} />
+					<label for="c-total">Total amount (₹)</label>
+					<input id="c-total" class="input" type="number" min="0" step="1" value={cTotal} readonly />
 				</div>
 				<div class="field-row">
+					<div class="field">
+						<label for="c-status">Payment status</label>
+						<select id="c-status" class="input" name="payment_status" bind:value={cStatus} onchange={() => { if (cStatus === 'Paid') cAmount = cTotal; if (cStatus === 'Pending') cAmount = 0; }}>
+							<option>Paid</option><option>Partial</option><option>Pending</option>
+						</select>
+					</div>
 					<div class="field">
 						<label for="c-mode">Payment mode</label>
 						<select id="c-mode" class="input" name="payment_mode">
 							<option>UPI</option><option>Cash</option><option>Card</option><option>Bank</option>
 						</select>
 					</div>
-					<div class="field">
-						<label for="c-status">Payment status</label>
-						<select id="c-status" class="input" name="payment_status">
-							<option>Paid</option><option>Partial</option><option>Pending</option>
-						</select>
-					</div>
 				</div>
+				<div class="field">
+					<label for="c-amt">Amount received now (₹)</label>
+					<input id="c-amt" class="input" type="number" min="0" max={cTotal} step="1" name="amount" bind:value={cAmount} oninput={() => { if (cAmount >= cTotal && cTotal > 0) cStatus = 'Paid'; else if (cAmount <= 0) cStatus = 'Pending'; else cStatus = 'Partial'; }} />
+				</div>
+				{#if cStatus === 'Partial' || (cPending > 0 && cStatus !== 'Paid')}
+					<div class="pending-box">Pending amount: <strong>{money(cPending)}</strong></div>
+				{/if}
 				<div class="sheet-actions">
 					<button type="button" class="btn btn-soft" onclick={() => (showConvert = null)}>Cancel</button>
 					<button type="submit" class="btn btn-primary">Record sale</button>
@@ -254,6 +272,5 @@
 	.balance { color: #c06a4a; font-weight: 700; }
 	.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 	.status-row { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--border); }
+	.pending-box { padding: 10px 12px; background: #fff5db; border: 1px solid #f3e6c2; color: #9a6b10; border-radius: 10px; font-size: 13px; }
 </style>
-
-

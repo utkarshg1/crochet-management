@@ -7,11 +7,7 @@ let _db: Client | null = null;
 
 function readDotEnvFile(): Record<string, string> {
 	try {
-		// Walk up from cwd to find .env (works in dev and common deploys)
-		const candidates = [
-			path.resolve('.env'),
-			path.resolve(process.cwd(), '.env')
-		];
+		const candidates = [path.resolve('.env'), path.resolve(process.cwd(), '.env')];
 		for (const p of candidates) {
 			if (!fs.existsSync(p)) continue;
 			const out: Record<string, string> = {};
@@ -19,31 +15,18 @@ function readDotEnvFile(): Record<string, string> {
 				const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
 				if (!m) continue;
 				let val = m[2] ?? '';
-				if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-					val = val.slice(1, -1);
-				}
+				if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) val = val.slice(1, -1);
 				out[m[1]] = val;
 			}
 			return out;
 		}
-	} catch {
-		// ignore
-	}
+	} catch {}
 	return {};
 }
 
 function readEnv(name: string): string | undefined {
-	// 1) SvelteKit private env (works when platform adapter provides it)
-	try {
-		const v = (privateEnv as Record<string, string | undefined>)[name];
-		if (v) return v;
-	} catch {}
-	// 2) process.env
-	try {
-		const p = (globalThis as any).process;
-		if (p?.env?.[name]) return p.env[name];
-	} catch {}
-	// 3) .env file fallback (local dev / simple deploys)
+	try { const v = (privateEnv as Record<string, string | undefined>)[name]; if (v) return v; } catch {}
+	try { const p = (globalThis as any).process; if (p?.env?.[name]) return p.env[name]; } catch {}
 	const file = readDotEnvFile();
 	if (file[name]) return file[name];
 	return undefined;
@@ -53,9 +36,7 @@ export function getDb(): Client {
 	if (!_db) {
 		const url = readEnv('DB_URI');
 		const authToken = readEnv('DB_TOKEN');
-		if (!url) {
-			throw new Error('DB_URI is not set. Add DB_URI and DB_TOKEN to your .env file.');
-		}
+		if (!url) throw new Error('DB_URI is not set. Add DB_URI and DB_TOKEN to your .env file.');
 		_db = createClient({ url, authToken });
 	}
 	return _db;
@@ -71,6 +52,14 @@ export const db = new Proxy({} as Client, {
 
 let initialized = false;
 
+async function ensureColumn(client: Client, table: string, column: string, def: string) {
+	try {
+		const info = await client.execute(`PRAGMA table_info(${table})`);
+		const has = info.rows.some((r: any) => String(r.name) === column);
+		if (!has) await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+	} catch { /* ignore */ }
+}
+
 export async function ensureDb() {
 	if (initialized) return;
 	const client = getDb();
@@ -84,6 +73,13 @@ export async function ensureDb() {
 			completed INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
+		`CREATE TABLE IF NOT EXISTS customers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			first_name TEXT NOT NULL,
+			last_name TEXT,
+			contact TEXT,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		)`,
 		`CREATE TABLE IF NOT EXISTS orders (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			customer_name TEXT NOT NULL,
@@ -93,6 +89,7 @@ export async function ensureDb() {
 			advance_paid REAL NOT NULL DEFAULT 0,
 			total_price REAL NOT NULL DEFAULT 0,
 			status TEXT NOT NULL DEFAULT 'New',
+			customer_id INTEGER,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
 		`CREATE TABLE IF NOT EXISTS yarns (
@@ -138,17 +135,17 @@ export async function ensureDb() {
 			amount_received REAL NOT NULL DEFAULT 0,
 			payment_mode TEXT,
 			payment_status TEXT NOT NULL DEFAULT 'Paid',
+			customer_id INTEGER,
+			total_amount REAL NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`
 	]);
+	// migrations for existing DBs
+	await ensureColumn(client, 'orders', 'customer_id', 'INTEGER');
+	await ensureColumn(client, 'sales', 'customer_id', 'INTEGER');
+	await ensureColumn(client, 'sales', 'total_amount', 'REAL NOT NULL DEFAULT 0');
 	initialized = true;
 }
 
-export function todayISO() {
-	return new Date().toISOString().slice(0, 10);
-}
-
-export function monthStartISO() {
-	const d = new Date();
-	return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-}
+export function todayISO() { return new Date().toISOString().slice(0, 10); }
+export function monthStartISO() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10); }

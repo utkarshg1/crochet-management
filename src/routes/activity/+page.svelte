@@ -10,58 +10,96 @@
 	let editingSale: any = $state(null);
 
 	// purchase form
-	let pId = $state('');
-	let pDate = $state('');
-	let pSupplier = $state('');
-	let pYarnMode = $state<'existing'|'new'>('existing');
-	let pYarnId = $state('');
-	let pNewYarnName = $state('');
-	let pNewYarnUnit = $state('skeins');
-	let pQty = $state(1);
-	let pCost = $state(0);
-	let pNotes = $state('');
+	let pId = $state(''); let pDate = $state(''); let pSupplier = $state(''); let pYarnMode = $state<'existing'|'new'>('existing');
+	let pYarnId = $state(''); let pNewYarnName = $state(''); let pNewYarnUnit = $state('skeins');
+	let pQty = $state(1); let pCost = $state(0); let pUnitCost = $state(0); let pNotes = $state('');
 
 	// sale form
-	let sId = $state('');
-	let sDate = $state('');
-	let sOrderId = $state('');
-	let sProductId = $state('');
-	let sProductName = $state('');
-	let sQty = $state(1);
-	let sAmount = $state(0);
-	let sMode = $state('UPI');
-	let sStatus = $state('Paid');
+	let sId = $state(''); let sDate = $state(''); let sOrderId = $state(''); let sCustomerId = $state('');
+	let sProductId = $state(''); let sProductName = $state(''); let sQty = $state(1);
+	let sUnitPrice = $state(0); let sTotal = $state(0); let sAmount = $state(0); let sMode = $state('UPI'); let sStatus = $state('Paid');
 
 	function money(n: number) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0); }
 	function fmtDate(d: string) { if (!d) return ''; return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+	function nameOf(c: any) { return [c.first_name, c.last_name].filter(Boolean).join(' '); }
+	function customerLabel(s: any) { if (s.cust_first) return nameOf({first_name:s.cust_first,last_name:s.cust_last}); return s.order_customer || null; }
 
 	function openNewPurchase() {
-		editingPurchase = null; pId=''; pDate=data.today; pSupplier=''; pYarnMode='existing'; pYarnId=''; pNewYarnName=''; pNewYarnUnit='skeins'; pQty=1; pCost=0; pNotes=''; showPurchase = true;
+		editingPurchase = null; pId=''; pDate=data.today; pSupplier=''; pYarnMode='existing'; pYarnId=''; pNewYarnName=''; pNewYarnUnit='skeins';
+		pQty=1; pCost=0; pUnitCost=0; pNotes=''; showPurchase = true;
 	}
 	function openEditPurchase(p: any) {
-		editingPurchase = p; pId=String(p.id); pDate=p.date||data.today; pSupplier=p.supplier||''; pYarnMode='existing'; pYarnId=p.yarn_id?String(p.yarn_id):''; pNewYarnName=''; pNewYarnUnit='skeins'; pQty=Number(p.quantity||0); pCost=Number(p.total_cost||0); pNotes=p.notes||''; showPurchase = true;
-	}
-	function openNewSale() {
-		editingSale = null; sId=''; sDate=data.today; sOrderId=''; sProductId=''; sProductName=''; sQty=1; sAmount=0; sMode='UPI'; sStatus='Paid'; showSale = true;
-	}
-	function openEditSale(s: any) {
-		editingSale = s; sId=String(s.id); sDate=s.date||data.today; sOrderId=s.order_id?String(s.order_id):''; sProductId=s.product_id?String(s.product_id):''; sProductName=s.product_name||''; sQty=Number(s.quantity||1); sAmount=Number(s.amount_received||0); sMode=s.payment_mode||'UPI'; sStatus=s.payment_status||'Paid'; showSale = true;
+		editingPurchase = p; pId=String(p.id); pDate=p.date||data.today; pSupplier=p.supplier||''; pYarnMode='existing'; pYarnId=p.yarn_id?String(p.yarn_id):'';
+		pNewYarnName=''; pNewYarnUnit='skeins'; pQty=Number(p.quantity||0); pCost=Number(p.total_cost||0);
+		pUnitCost = pQty > 0 ? Number((pCost / pQty).toFixed(2)) : 0; pNotes=p.notes||''; showPurchase = true;
 	}
 
+	function recalcPurchaseFromQty() {
+		const q = Number(pQty) || 0; const u = Number(pUnitCost) || 0;
+		if (u > 0) pCost = Number((q * u).toFixed(2));
+	}
+	function recalcPurchaseFromUnit() {
+		const q = Number(pQty) || 0; const u = Number(pUnitCost) || 0;
+		pCost = Number((q * u).toFixed(2));
+	}
+	function recalcPurchaseFromTotal() {
+		const q = Number(pQty) || 0; const t = Number(pCost) || 0;
+		if (q > 0) pUnitCost = Number((t / q).toFixed(2));
+	}
+	function onYarnSelect() {
+		const y = data.yarns.find((x: any) => String(x.id) === String(pYarnId));
+		if (y && Number(y.cost_per_unit) > 0 && !editingPurchase) { pUnitCost = Number(y.cost_per_unit); recalcPurchaseFromQty(); }
+	}
+
+	function openNewSale() {
+		editingSale = null; sId=''; sDate=data.today; sOrderId=''; sCustomerId=''; sProductId=''; sProductName=''; sQty=1; sUnitPrice=0; sTotal=0; sAmount=0; sMode='UPI'; sStatus='Paid'; showSale = true;
+	}
+	function openEditSale(s: any) {
+		editingSale = s; sId=String(s.id); sDate=s.date||data.today; sOrderId=s.order_id?String(s.order_id):''; sCustomerId=s.customer_id?String(s.customer_id):'';
+		sProductId=s.product_id?String(s.product_id):''; sProductName=s.product_name||''; sQty=Number(s.quantity||1);
+		sTotal=Number(s.total_amount || s.amount_received || 0); sAmount=Number(s.amount_received||0);
+		sUnitPrice = sQty > 0 ? Number((sTotal / sQty).toFixed(2)) : 0;
+		sMode=s.payment_mode||'UPI'; sStatus=s.payment_status||'Paid'; showSale = true;
+	}
+
+	function recalcSaleTotal() {
+		const q = Math.max(1, Number(sQty) || 1);
+		sTotal = Number((q * (Number(sUnitPrice) || 0)).toFixed(2));
+		syncSaleAmountToStatus();
+	}
+	function syncSaleAmountToStatus() {
+		if (sStatus === 'Paid') sAmount = sTotal;
+		else if (sStatus === 'Pending') sAmount = 0;
+		else if (sStatus === 'Partial') { if (sAmount > sTotal) sAmount = sTotal; if (sAmount <= 0) sAmount = Math.round(sTotal / 2); }
+	}
+	function onSaleStatusChange() { syncSaleAmountToStatus(); }
+	function onSaleAmountInput() {
+		const amt = Number(sAmount) || 0; const total = Number(sTotal) || 0;
+		if (total <= 0) { sStatus = amt > 0 ? 'Paid' : 'Pending'; return; }
+		if (amt >= total) { sAmount = total; sStatus = 'Paid'; }
+		else if (amt <= 0) { sAmount = 0; sStatus = 'Pending'; }
+		else { sStatus = 'Partial'; }
+	}
 	function onSaleProductChange() {
 		const prod = data.products.find((p: any) => String(p.id) === String(sProductId));
 		if (prod) {
 			sProductName = prod.title;
-			if (!editingSale && Number(prod.default_price) > 0) sAmount = Number(prod.default_price) * Number(sQty || 1);
+			sUnitPrice = Number(prod.default_price || 0);
+			recalcSaleTotal();
 		}
 	}
 	function onSaleOrderChange() {
 		const o = data.orders.find((x: any) => String(x.id) === String(sOrderId));
-		if (o && !sProductName) sProductName = o.product_notes || 'Order';
-		if (o && !editingSale && Number(o.total_price) > 0) sAmount = Number(o.total_price);
+		if (o) {
+			if (!sProductName) sProductName = o.product_notes || 'Order';
+			if (o.customer_id && !sCustomerId) sCustomerId = String(o.customer_id);
+			if (!editingSale && Number(o.total_price) > 0) { sUnitPrice = Number(o.total_price); sQty = 1; recalcSaleTotal(); }
+		}
 	}
+	function onSaleCustomerChange() { /* just binds */ }
 
 	const net = $derived(data.monthSales - data.monthSpend);
+	const sPending = $derived(Math.max(0, Number(sTotal || 0) - Number(sAmount || 0)));
 </script>
 
 <div class="page">
@@ -133,8 +171,11 @@
 								<span>{fmtDate(s.date)}</span>
 								{#if s.payment_mode}<span>{s.payment_mode}</span>{/if}
 								<span class="pill {s.payment_status === 'Paid' ? 'pill-paid' : s.payment_status === 'Partial' ? 'pill-partial' : 'pill-pending'}">{s.payment_status}</span>
-								{#if s.order_customer}<span>for {s.order_customer}</span>{/if}
+								{#if customerLabel(s)}<span>for {customerLabel(s)}</span>{/if}
 							</div>
+							{#if s.payment_status === 'Partial' && Number(s.total_amount) > Number(s.amount_received)}
+								<div class="pending-inline">Pending {money(Number(s.total_amount) - Number(s.amount_received))}</div>
+							{/if}
 						</div>
 					</button>
 				{/each}
@@ -161,7 +202,6 @@
 						<input id="pu-supplier" class="input" name="supplier" bind:value={pSupplier} placeholder="e.g. Local yarn shop" />
 					</div>
 				</div>
-
 				<div class="field">
 					<label>Yarn</label>
 					<div class="chips" style="margin-bottom:8px;">
@@ -170,7 +210,7 @@
 					</div>
 					<input type="hidden" name="yarn_mode" value={pYarnMode} />
 					{#if pYarnMode === 'existing'}
-						<select class="input" name="yarn_id" bind:value={pYarnId}>
+						<select class="input" name="yarn_id" bind:value={pYarnId} onchange={onYarnSelect}>
 							<option value="">Select a yarn...</option>
 							{#each data.yarns as y}<option value={y.id}>{y.name} ({Number(y.quantity)} {y.unit})</option>{/each}
 						</select>
@@ -184,16 +224,19 @@
 						<p class="muted" style="font-size:12px;margin:6px 0 0;">New yarn will be created and stock will be added automatically.</p>
 					{/if}
 				</div>
-
 				<div class="field-row">
 					<div class="field">
 						<label for="pu-qty">Quantity bought</label>
-						<input id="pu-qty" class="input" type="number" min="0" step="0.5" name="quantity" bind:value={pQty} />
+						<input id="pu-qty" class="input" type="number" min="0" step="0.5" name="quantity" bind:value={pQty} oninput={recalcPurchaseFromQty} />
 					</div>
 					<div class="field">
-						<label for="pu-cost">Total cost (₹)</label>
-						<input id="pu-cost" class="input" type="number" min="0" step="1" name="total_cost" bind:value={pCost} />
+						<label for="pu-unit">Cost per unit (₹)</label>
+						<input id="pu-unit" class="input" type="number" min="0" step="0.01" bind:value={pUnitCost} oninput={recalcPurchaseFromUnit} />
 					</div>
+				</div>
+				<div class="field">
+					<label for="pu-cost">Total cost (₹) <span class="muted" style="font-weight:500;">(auto = qty × unit cost)</span></label>
+					<input id="pu-cost" class="input" type="number" min="0" step="0.01" name="total_cost" bind:value={pCost} oninput={recalcPurchaseFromTotal} />
 				</div>
 				<div class="field">
 					<label for="pu-notes">Notes</label>
@@ -224,6 +267,7 @@
 			<h2 class="sheet-title">{editingSale ? 'Edit sale' : 'Record sale'}</h2>
 			<form method="POST" action="?/saveSale" class="sheet-form" use:enhance={() => { return async ({ update }) => { await update(); showSale = false; }; }}>
 				<input type="hidden" name="id" value={sId} />
+				<input type="hidden" name="total_amount" value={sTotal} />
 				<div class="field-row">
 					<div class="field">
 						<label for="s-date">Date</label>
@@ -237,9 +281,16 @@
 					</div>
 				</div>
 				<div class="field">
+					<label for="s-customer">Customer (optional)</label>
+					<select id="s-customer" class="input" name="customer_id" bind:value={sCustomerId} onchange={onSaleCustomerChange}>
+						<option value="">Walk-in / not linked</option>
+						{#each data.customers as c}<option value={c.id}>{nameOf(c)}{c.contact ? ` (${c.contact})` : ''}</option>{/each}
+					</select>
+				</div>
+				<div class="field">
 					<label for="s-order">Linked order (optional)</label>
 					<select id="s-order" class="input" name="order_id" bind:value={sOrderId} onchange={onSaleOrderChange}>
-						<option value="">No linked order (walk-in / direct)</option>
+						<option value="">No linked order</option>
 						{#each data.orders as o}<option value={o.id}>{o.customer_name} — {o.product_notes || 'Order'}</option>{/each}
 					</select>
 				</div>
@@ -259,22 +310,30 @@
 				<div class="field-row">
 					<div class="field">
 						<label for="s-qty">Quantity</label>
-						<input id="s-qty" class="input" type="number" min="1" step="1" name="quantity" bind:value={sQty} />
+						<input id="s-qty" class="input" type="number" min="1" step="1" name="quantity" bind:value={sQty} oninput={recalcSaleTotal} />
 					</div>
 					<div class="field">
-						<label for="s-amt">Amount received (₹)</label>
-						<input id="s-amt" class="input" type="number" min="0" step="1" name="amount_received" bind:value={sAmount} />
+						<label for="s-unit">Unit price (₹)</label>
+						<input id="s-unit" class="input" type="number" min="0" step="1" bind:value={sUnitPrice} oninput={recalcSaleTotal} />
 					</div>
 				</div>
 				<div class="field">
-					<label>Payment status</label>
-					<div class="chips">
-						{#each ['Paid','Partial','Pending'] as st}
-							<button type="button" class="chip" class:selected={sStatus === st} onclick={() => (sStatus = st)}>{st}</button>
-						{/each}
-					</div>
-					<input type="hidden" name="payment_status" value={sStatus} />
+					<label for="s-total">Total amount (₹) <span class="muted" style="font-weight:500;">(auto = qty × unit price)</span></label>
+					<input id="s-total" class="input" type="number" min="0" step="1" bind:value={sTotal} oninput={() => { if (sQty > 0) sUnitPrice = Number((Number(sTotal)/Number(sQty)).toFixed(2)); syncSaleAmountToStatus(); }} />
 				</div>
+				<div class="field">
+					<label for="s-status">Payment status</label>
+					<select id="s-status" class="input" name="payment_status" bind:value={sStatus} onchange={onSaleStatusChange}>
+						<option>Paid</option><option>Partial</option><option>Pending</option>
+					</select>
+				</div>
+				<div class="field">
+					<label for="s-amt">{sStatus === 'Partial' ? 'Amount received now (₹) *' : 'Amount received (₹)'}</label>
+					<input id="s-amt" class="input" type="number" min="0" max={sTotal} step="1" name="amount_received" bind:value={sAmount} oninput={onSaleAmountInput} />
+				</div>
+				{#if sStatus === 'Partial' || (sPending > 0 && sStatus !== 'Paid')}
+					<div class="pending-box">Pending amount: <strong>{money(sPending)}</strong> <span class="muted">(out of {money(sTotal)})</span></div>
+				{/if}
 				<p class="muted" style="font-size:12px;margin:0;">If a ready-made product is selected, its stock will be reduced automatically.</p>
 				<div class="sheet-actions">
 					{#if editingSale}
@@ -304,6 +363,6 @@
 	.amount.income { color: #4f8a6e; }
 	.amount.spend { color: #c06a4a; }
 	.note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+	.pending-box { padding: 10px 12px; background: #fff5db; border: 1px solid #f3e6c2; color: #9a6b10; border-radius: 10px; font-size: 13px; }
+	.pending-inline { margin-top: 6px; font-size: 12px; color: #b07a18; font-weight: 700; }
 </style>
-
-
