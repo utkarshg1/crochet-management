@@ -10,6 +10,8 @@ declare global {
 	}
 }
 
+declare module '$env/dynamic/private' {
+	export const env: { DB_URI?: string; DB_TOKEN?: string; [key: string]: string | undefined };
+}
+
 export {};
-
-

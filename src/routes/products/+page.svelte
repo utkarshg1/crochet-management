@@ -12,21 +12,20 @@
 	let fPrice = $state(0);
 	let fStock = $state(0);
 	let fType = $state('Ready-Made');
-	let fYarnId = $state('');
-	let fUsage = $state<number | ''>('');
 
 	function openNew() {
-		editing = null; fId=''; fTitle=''; fCategory=''; fPrice=0; fStock=0; fType='Ready-Made'; fYarnId=''; fUsage=''; showForm = true;
+		editing = null; fId=''; fTitle=''; fCategory=''; fPrice=0; fStock=0; fType='Ready-Made'; showForm = true;
 	}
 	function openEdit(p: any) {
 		editing = p;
 		fId=String(p.id); fTitle=p.title||''; fCategory=p.category_size||''; fPrice=Number(p.default_price||0);
-		fStock=Number(p.ready_stock||0); fType=p.product_type||'Ready-Made'; fYarnId=p.linked_yarn_id ? String(p.linked_yarn_id) : '';
-		fUsage = p.estimated_yarn_usage != null ? Number(p.estimated_yarn_usage) : '';
+		fStock=Number(p.ready_stock||0); fType=p.product_type||'Ready-Made';
 		showForm = true;
 	}
 	function close() { showForm = false; }
 	function money(n: number) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0); }
+	function showStockControls(type: string) { return type !== 'Made-to-Order'; }
+	function typePillClass(type: string) { return type === 'Ready-Made' ? 'pill-ready' : type === 'Exhibition' ? 'pill-progress' : 'pill-new'; }
 </script>
 
 <div class="page">
@@ -44,7 +43,7 @@
 		</form>
 	</div>
 	<div class="filter-bar">
-		{#each ['All','Ready-Made','Made-to-Order'] as t}
+		{#each ['All','Ready-Made','Made-to-Order','Exhibition'] as t}
 			<a class="chip" class:selected={data.filter === t} href={'/products?type=' + encodeURIComponent(t) + (data.q ? '&q=' + encodeURIComponent(data.q) : '')}>{t}</a>
 		{/each}
 	</div>
@@ -60,22 +59,18 @@
 							<p class="list-item-title">{p.title}</p>
 							<div class="list-item-meta">
 								{#if p.category_size}<span>{p.category_size}</span>{/if}
-								<span class="pill {p.product_type === 'Ready-Made' ? 'pill-ready' : 'pill-new'}">{p.product_type}</span>
+								<span class="pill {typePillClass(p.product_type)}">{p.product_type}</span>
 							</div>
 						</div>
 						<div class="price">{money(p.default_price)}</div>
 					</div>
 
-					{#if p.yarn_name}
-						<div class="muted" style="font-size:12px;">🧶 {p.yarn_name}{p.estimated_yarn_usage ? ` · ~${p.estimated_yarn_usage} used` : ''}</div>
-					{/if}
-
 					<div class="yarn-stock">
 						<div class="stock-info">
 							<span class="stock-num">{Number(p.ready_stock)}</span>
-							<span class="stock-unit">ready</span>
+							<span class="stock-unit">{p.product_type === 'Exhibition' ? 'pieces' : 'ready'}</span>
 						</div>
-						{#if p.product_type === 'Ready-Made'}
+						{#if showStockControls(p.product_type)}
 							<div class="stepper">
 								<form method="POST" action="?/adjustStock" use:enhance>
 									<input type="hidden" name="id" value={p.id} />
@@ -125,6 +120,7 @@
 						<select id="p-type" class="input" name="product_type" bind:value={fType}>
 							<option>Ready-Made</option>
 							<option>Made-to-Order</option>
+							<option>Exhibition</option>
 						</select>
 					</div>
 				</div>
@@ -134,21 +130,8 @@
 						<input id="p-price" class="input" type="number" min="0" step="1" name="default_price" bind:value={fPrice} />
 					</div>
 					<div class="field">
-						<label for="p-stock">Ready-to-ship stock</label>
+						<label for="p-stock">{fType === 'Exhibition' ? 'Pieces / stock' : 'Ready-to-ship stock'}</label>
 						<input id="p-stock" class="input" type="number" min="0" step="1" name="ready_stock" bind:value={fStock} />
-					</div>
-				</div>
-				<div class="field-row">
-					<div class="field">
-						<label for="p-yarn">Linked yarn (optional)</label>
-						<select id="p-yarn" class="input" name="linked_yarn_id" bind:value={fYarnId}>
-							<option value="">None</option>
-							{#each data.yarns as y}<option value={y.id}>{y.name}</option>{/each}
-						</select>
-					</div>
-					<div class="field">
-						<label for="p-usage">Est. yarn usage</label>
-						<input id="p-usage" class="input" type="number" min="0" step="0.1" name="estimated_yarn_usage" bind:value={fUsage} placeholder="e.g. 0.5" />
 					</div>
 				</div>
 				<div class="sheet-actions">
@@ -180,5 +163,3 @@
 	.stock-num { font-size: 22px; font-weight: 800; color: #3a2f2b; }
 	.stock-unit { font-size: 13px; color: var(--muted); font-weight: 600; }
 </style>
-
-

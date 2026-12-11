@@ -1,5 +1,4 @@
 ﻿import { createClient, type Client } from '@libsql/client';
-import { env as privateEnv } from '$env/dynamic/private';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,8 +24,10 @@ function readDotEnvFile(): Record<string, string> {
 }
 
 function readEnv(name: string): string | undefined {
-	try { const v = (privateEnv as Record<string, string | undefined>)[name]; if (v) return v; } catch {}
-	try { const p = (globalThis as any).process; if (p?.env?.[name]) return p.env[name]; } catch {}
+	try {
+		const p = (globalThis as any).process;
+		if (p?.env?.[name]) return p.env[name];
+	} catch {}
 	const file = readDotEnvFile();
 	if (file[name]) return file[name];
 	return undefined;
@@ -140,7 +141,6 @@ export async function ensureDb() {
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`
 	]);
-	// migrations for existing DBs
 	await ensureColumn(client, 'orders', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'total_amount', 'REAL NOT NULL DEFAULT 0');

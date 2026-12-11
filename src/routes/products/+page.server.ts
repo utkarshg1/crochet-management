@@ -6,15 +6,14 @@ export const load: PageServerLoad = async ({ url }) => {
 	await ensureDb();
 	const filter = url.searchParams.get('type') || 'All';
 	const q = (url.searchParams.get('q') || '').trim().toLowerCase();
-	let sql = `SELECT p.*, y.name as yarn_name FROM products p LEFT JOIN yarns y ON y.id = p.linked_yarn_id`;
+	let sql = `SELECT id, title, category_size, default_price, ready_stock, product_type, created_at FROM products`;
 	const args: any[] = [];
-	if (filter !== 'All') { sql += ` WHERE p.product_type = ?`; args.push(filter); }
-	sql += ` ORDER BY p.created_at DESC`;
+	if (filter !== 'All') { sql += ` WHERE product_type = ?`; args.push(filter); }
+	sql += ` ORDER BY created_at DESC`;
 	const res = await db.execute({ sql, args });
 	let products = res.rows as any[];
-	if (q) products = products.filter((p) => [p.title, p.category_size, p.yarn_name].some((v) => String(v || '').toLowerCase().includes(q)));
-	const yarns = await db.execute(`SELECT id, name, color FROM yarns ORDER BY name ASC`);
-	return { products, yarns: yarns.rows as any[], filter, q };
+	if (q) products = products.filter((p) => [p.title, p.category_size].some((v) => String(v || '').toLowerCase().includes(q)));
+	return { products, filter, q };
 };
 
 export const actions: Actions = {
@@ -29,16 +28,14 @@ export const actions: Actions = {
 			category_size: String(fd.get('category_size') || '').trim() || null,
 			default_price: Number(fd.get('default_price') || 0),
 			ready_stock: Number(fd.get('ready_stock') || 0),
-			product_type: String(fd.get('product_type') || 'Ready-Made'),
-			linked_yarn_id: String(fd.get('linked_yarn_id') || '').trim() ? Number(fd.get('linked_yarn_id')) : null,
-			estimated_yarn_usage: String(fd.get('estimated_yarn_usage') || '').trim() ? Number(fd.get('estimated_yarn_usage')) : null
+			product_type: String(fd.get('product_type') || 'Ready-Made')
 		};
 		if (id) {
-			await db.execute({ sql: `UPDATE products SET title=?, category_size=?, default_price=?, ready_stock=?, product_type=?, linked_yarn_id=?, estimated_yarn_usage=? WHERE id=?`,
-				args: [payload.title, payload.category_size, payload.default_price, payload.ready_stock, payload.product_type, payload.linked_yarn_id, payload.estimated_yarn_usage, Number(id)] });
+			await db.execute({ sql: `UPDATE products SET title=?, category_size=?, default_price=?, ready_stock=?, product_type=? WHERE id=?`,
+				args: [payload.title, payload.category_size, payload.default_price, payload.ready_stock, payload.product_type, Number(id)] });
 		} else {
-			await db.execute({ sql: `INSERT INTO products (title, category_size, default_price, ready_stock, product_type, linked_yarn_id, estimated_yarn_usage) VALUES (?,?,?,?,?,?,?)`,
-				args: [payload.title, payload.category_size, payload.default_price, payload.ready_stock, payload.product_type, payload.linked_yarn_id, payload.estimated_yarn_usage] });
+			await db.execute({ sql: `INSERT INTO products (title, category_size, default_price, ready_stock, product_type) VALUES (?,?,?,?,?)`,
+				args: [payload.title, payload.category_size, payload.default_price, payload.ready_stock, payload.product_type] });
 		}
 		return { ok: true };
 	},
@@ -55,5 +52,3 @@ export const actions: Actions = {
 		return { ok: true };
 	}
 };
-
-
