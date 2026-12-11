@@ -4,12 +4,12 @@
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	const tabs = [
-		{ href: '/', label: 'Today', icon: '☀️' },
-		{ href: '/orders', label: 'Orders', icon: '🧾' },
-		{ href: '/yarns', label: 'Yarns', icon: '🧶' },
+		{ href: '/', label: 'Today', icon: '🧶' },
+		{ href: '/orders', label: 'Orders', icon: '📦' },
+		{ href: '/yarns', label: 'Yarns', icon: '🪡' },
 		{ href: '/products', label: 'Products', icon: '🧺' },
 		{ href: '/customers', label: 'Customers', icon: '👤' },
 		{ href: '/activity', label: 'Activity', icon: '📒' }
@@ -36,30 +36,39 @@
 				<p class="brand-sub">made with care</p>
 			</div>
 		</div>
+		{#if data.user}
+			<form method="POST" action="/logout">
+				<button class="btn btn-ghost btn-sm logout-btn" type="submit">Sign out</button>
+			</form>
+		{/if}
 	</header>
 
-	<main class="main">
+	<main class="main" class:main-login={!data.user}>
 		{@render children()}
 	</main>
 
-	<nav class="bottom-nav safe-bottom" aria-label="Main navigation">
-		{#each tabs as tab}
-			<a class="tab" class:active={isActive(tab.href, page.url.pathname)} href={tab.href} aria-current={isActive(tab.href, page.url.pathname) ? 'page' : undefined}>
-				<span class="tab-icon" aria-hidden="true">{tab.icon}</span>
-				<span class="tab-label">{tab.label}</span>
-			</a>
-		{/each}
-	</nav>
+	{#if data.user}
+		<nav class="bottom-nav safe-bottom" aria-label="Main navigation">
+			{#each tabs as tab}
+				<a class="tab" class:active={isActive(tab.href, page.url.pathname)} href={tab.href} aria-current={isActive(tab.href, page.url.pathname) ? 'page' : undefined}>
+					<span class="tab-icon" aria-hidden="true">{tab.icon}</span>
+					<span class="tab-label">{tab.label}</span>
+				</a>
+			{/each}
+		</nav>
+	{/if}
 </div>
 
 <style>
 	.app { min-height: 100dvh; background: var(--bg); }
-	.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, white); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 16px 10px; }
+	.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, white); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 16px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 	.brand { display: flex; align-items: center; gap: 10px; }
 	.brand-mark { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; font-size: 20px; }
 	.brand-name { margin: 0; font-weight: 700; font-size: 18px; line-height: 1.1; color: #3a2f2b; letter-spacing: 0.2px; }
 	.brand-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+	.logout-btn { color: #8a7f79; }
 	.main { padding: 14px 14px calc(96px + env(safe-area-inset-bottom)); max-width: 860px; margin: 0 auto; }
+	.main-login { padding-bottom: 24px; }
 	.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 8px 6px 10px; background: rgba(255,255,255,0.96); border-top: 1px solid var(--border); backdrop-filter: blur(10px); box-shadow: 0 -6px 20px rgba(60,40,20,0.05); }
 	.tab { min-height: 56px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: #8a7f79; font-size: 10px; font-weight: 600; transition: all 0.15s ease; padding: 4px 2px; }
 	.tab-icon { font-size: 18px; line-height: 1; }
@@ -67,6 +76,7 @@
 	.tab:active { transform: scale(0.97); }
 	@media (min-width: 900px) {
 		.main { padding-bottom: 40px; }
+		.main-login { padding-bottom: 40px; }
 		.bottom-nav { left: 50%; transform: translateX(-50%); max-width: 640px; bottom: 14px; border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 10px 30px rgba(60,40,20,0.08); }
 	}
 </style>

@@ -2,8 +2,10 @@
 // for information about these interfaces
 declare global {
 	namespace App {
+		interface Locals {
+			user: { id: number; username: string } | null;
+		}
 		// interface Error {}
-		// interface Locals {}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}
@@ -11,7 +13,7 @@ declare global {
 }
 
 declare module '$env/dynamic/private' {
-	export const env: { DB_URI?: string; DB_TOKEN?: string; [key: string]: string | undefined };
+	export const env: { DB_URI?: string; DB_TOKEN?: string; AUTH_USERNAME?: string; [key: string]: string | undefined };
 }
 
 export {};

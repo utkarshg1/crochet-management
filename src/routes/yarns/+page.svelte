@@ -16,19 +16,20 @@
 	let fUnit = $state('skeins');
 	let fCost = $state(0);
 	let fThreshold = $state(1);
+	let fProductCode = $state('');
 
 	const units = ['skeins', 'balls', 'grams', 'cones'];
 
 	function openNew() {
 		editing = null;
-		fId=''; fName=''; fBrand=''; fColor='#d8a7a0'; fFiber=''; fQty=0; fUnit='skeins'; fCost=0; fThreshold=1;
+		fId=''; fName=''; fBrand=''; fColor='#d8a7a0'; fFiber=''; fQty=0; fUnit='skeins'; fCost=0; fThreshold=1; fProductCode='';
 		showForm = true;
 	}
 	function openEdit(y: any) {
 		editing = y;
 		fId = String(y.id); fName = y.name || ''; fBrand = y.brand || ''; fColor = y.color || '#d8a7a0';
 		fFiber = y.fiber_weight || ''; fQty = Number(y.quantity || 0); fUnit = y.unit || 'skeins';
-		fCost = Number(y.cost_per_unit || 0); fThreshold = Number(y.low_stock_threshold || 0);
+		fCost = Number(y.cost_per_unit || 0); fThreshold = Number(y.low_stock_threshold || 0); fProductCode = y.product_code || '';
 		showForm = true;
 	}
 	function close() { showForm = false; }
@@ -70,6 +71,7 @@
 							<div class="list-item-meta">
 								{#if y.brand}<span>{y.brand}</span>{/if}
 								{#if y.fiber_weight}<span>{y.fiber_weight}</span>{/if}
+								{#if y.product_code}<span>Code: {y.product_code}</span>{/if}
 								{#if y.cost_per_unit}<span>{money(y.cost_per_unit)} / {y.unit}</span>{/if}
 							</div>
 						</div>
@@ -134,6 +136,10 @@
 						<label for="y-fiber">Fiber / weight</label>
 						<input id="y-fiber" class="input" name="fiber_weight" bind:value={fFiber} placeholder="e.g. Cotton DK" />
 					</div>
+				</div>
+				<div class="field">
+					<label for="y-code">Product code (for repurchase)</label>
+					<input id="y-code" class="input" name="product_code" bind:value={fProductCode} placeholder="e.g. SKU / item code" />
 				</div>
 				<div class="field-row">
 					<div class="field">

@@ -23,7 +23,7 @@ function readDotEnvFile(): Record<string, string> {
 	return {};
 }
 
-function readEnv(name: string): string | undefined {
+export function readEnv(name: string): string | undefined {
 	try {
 		const p = (globalThis as any).process;
 		if (p?.env?.[name]) return p.env[name];
@@ -103,6 +103,7 @@ export async function ensureDb() {
 			unit TEXT NOT NULL DEFAULT 'skeins',
 			cost_per_unit REAL NOT NULL DEFAULT 0,
 			low_stock_threshold REAL NOT NULL DEFAULT 1,
+			product_code TEXT,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
 		`CREATE TABLE IF NOT EXISTS products (
@@ -139,11 +140,24 @@ export async function ensureDb() {
 			customer_id INTEGER,
 			total_amount REAL NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			username TEXT NOT NULL UNIQUE,
+			password_hash TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS sessions (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			expires_at TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`
 	]);
 	await ensureColumn(client, 'orders', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'total_amount', 'REAL NOT NULL DEFAULT 0');
+	await ensureColumn(client, 'yarns', 'product_code', 'TEXT');
 	initialized = true;
 }
 

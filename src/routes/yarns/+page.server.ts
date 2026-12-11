@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ url }) => {
 	sql += ` ORDER BY (quantity <= low_stock_threshold) DESC, name ASC`;
 	const res = await db.execute({ sql, args });
 	let yarns = res.rows as any[];
-	if (q) yarns = yarns.filter((y) => [y.name, y.brand, y.color, y.fiber_weight].some((v) => String(v || '').toLowerCase().includes(q)));
+	if (q) yarns = yarns.filter((y) => [y.name, y.brand, y.color, y.fiber_weight, y.product_code].some((v) => String(v || '').toLowerCase().includes(q)));
 	return { yarns, filter, q };
 };
 
@@ -32,14 +32,15 @@ export const actions: Actions = {
 			quantity: Number(fd.get('quantity') || 0),
 			unit: String(fd.get('unit') || 'skeins'),
 			cost_per_unit: Number(fd.get('cost_per_unit') || 0),
-			low_stock_threshold: Number(fd.get('low_stock_threshold') || 0)
+			low_stock_threshold: Number(fd.get('low_stock_threshold') || 0),
+			product_code: String(fd.get('product_code') || '').trim() || null
 		};
 		if (id) {
-			await db.execute({ sql: `UPDATE yarns SET name=?, brand=?, color=?, fiber_weight=?, quantity=?, unit=?, cost_per_unit=?, low_stock_threshold=? WHERE id=?`,
-				args: [payload.name, payload.brand, payload.color, payload.fiber_weight, payload.quantity, payload.unit, payload.cost_per_unit, payload.low_stock_threshold, Number(id)] });
+			await db.execute({ sql: `UPDATE yarns SET name=?, brand=?, color=?, fiber_weight=?, quantity=?, unit=?, cost_per_unit=?, low_stock_threshold=?, product_code=? WHERE id=?`,
+				args: [payload.name, payload.brand, payload.color, payload.fiber_weight, payload.quantity, payload.unit, payload.cost_per_unit, payload.low_stock_threshold, payload.product_code, Number(id)] });
 		} else {
-			await db.execute({ sql: `INSERT INTO yarns (name, brand, color, fiber_weight, quantity, unit, cost_per_unit, low_stock_threshold) VALUES (?,?,?,?,?,?,?,?)`,
-				args: [payload.name, payload.brand, payload.color, payload.fiber_weight, payload.quantity, payload.unit, payload.cost_per_unit, payload.low_stock_threshold] });
+			await db.execute({ sql: `INSERT INTO yarns (name, brand, color, fiber_weight, quantity, unit, cost_per_unit, low_stock_threshold, product_code) VALUES (?,?,?,?,?,?,?,?,?)`,
+				args: [payload.name, payload.brand, payload.color, payload.fiber_weight, payload.quantity, payload.unit, payload.cost_per_unit, payload.low_stock_threshold, payload.product_code] });
 		}
 		return { ok: true };
 	},
