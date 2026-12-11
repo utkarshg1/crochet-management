@@ -1,7 +1,7 @@
 ﻿<script lang="ts">
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import { page } from '$app/state';
+	import { page, navigating } from '$app/state';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -15,6 +15,19 @@
 		{ href: '/activity', label: 'Activity', icon: '📒' }
 	] as const;
 
+	let showSpinner = $state(false);
+	let timer: ReturnType<typeof setTimeout> | null = null;
+
+	$effect(() => {
+		if (navigating.to) {
+			if (!timer) timer = setTimeout(() => { showSpinner = true; }, 120);
+		} else {
+			if (timer) { clearTimeout(timer); timer = null; }
+			showSpinner = false;
+		}
+		return () => { if (timer) { clearTimeout(timer); timer = null; } };
+	});
+
 	function isActive(href: string, path: string) {
 		if (href === '/') return path === '/';
 		return path.startsWith(href);
@@ -24,7 +37,7 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	<meta name="theme-color" content="#fbf7f2" />
-	<title>Crochet Studio</title>
+	<title>Krafted Loops Studio Crochet Manager</title>
 </svelte:head>
 
 <div class="app">
@@ -32,8 +45,8 @@
 		<div class="brand">
 			<span class="brand-mark">🧶</span>
 			<div>
-				<p class="brand-name">Crochet Studio</p>
-				<p class="brand-sub">made with care</p>
+				<p class="brand-name">Krafted Loops Studio</p>
+				<p class="brand-sub">Crochet Manager</p>
 			</div>
 		</div>
 		{#if data.user}
@@ -57,6 +70,18 @@
 			{/each}
 		</nav>
 	{/if}
+
+	{#if showSpinner}
+		<div class="nav-loader" aria-live="polite" aria-busy="true">
+			<div class="nav-loader-card">
+				<div class="yarn-spinner" aria-hidden="true">
+					<span class="yarn-ring"></span>
+					<span class="yarn-core">🧶</span>
+				</div>
+				<p class="nav-loader-text">Working on it<span class="dots"><span>.</span><span>.</span><span>.</span></span></p>
+			</div>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -74,6 +99,21 @@
 	.tab-icon { font-size: 18px; line-height: 1; }
 	.tab.active { color: var(--accent); background: var(--accent-soft); }
 	.tab:active { transform: scale(0.97); }
+
+	/* Global loading overlay (nav + form submissions) */
+	.nav-loader { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(251, 247, 242, 0.45); backdrop-filter: blur(2px); pointer-events: all; }
+	.nav-loader-card { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: rgba(255,255,255,0.96); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 10px 30px rgba(60,40,20,0.12); }
+	.yarn-spinner { position: relative; width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; }
+	.yarn-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #f3e3db; border-top-color: var(--accent); border-right-color: #e8b8a8; animation: spin 0.8s linear infinite; }
+	.yarn-core { font-size: 20px; line-height: 1; animation: bob 0.9s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.06)); }
+	.nav-loader-text { margin: 0; font-size: 14px; font-weight: 700; color: #5a4a44; letter-spacing: 0.1px; white-space: nowrap; }
+	.dots span { display: inline-block; animation: dot 1.2s infinite; opacity: 0.25; }
+	.dots span:nth-child(2) { animation-delay: 0.2s; }
+	.dots span:nth-child(3) { animation-delay: 0.4s; }
+	@keyframes spin { to { transform: rotate(360deg); } }
+	@keyframes bob { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.05); } }
+	@keyframes dot { 0%, 20% { opacity: 0.2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-1px); } 100% { opacity: 0.2; transform: translateY(0); } }
+
 	@media (min-width: 900px) {
 		.main { padding-bottom: 40px; }
 		.main-login { padding-bottom: 40px; }

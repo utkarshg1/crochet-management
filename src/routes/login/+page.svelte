@@ -3,12 +3,16 @@
 	let { form }: { form: ActionData } = $props();
 </script>
 
+<svelte:head>
+	<title>Sign in | Krafted Loops Studio Crochet Manager</title>
+</svelte:head>
+
 <div class="login-wrap">
 	<div class="card login-card">
 		<div class="login-head">
 			<div class="login-mark">🧶</div>
-			<h1 class="login-title">Crochet Studio</h1>
-			<p class="login-sub">Sign in to continue</p>
+			<h1 class="login-title">Krafted Loops Studio</h1>
+			<p class="login-sub">Crochet Manager — sign in to continue</p>
 		</div>
 
 		<form method="POST" class="sheet-form">

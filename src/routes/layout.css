@@ -126,8 +126,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 }
 .empty .empty-icon { font-size: 28px; display: block; margin-bottom: 6px; }
 
-.filter-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.filter-bar { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .filter-bar::-webkit-scrollbar { display: none; }
+.filter-bar .chip { white-space: nowrap; flex-shrink: 0; }
 
 .fab {
 	position: fixed; right: 18px; bottom: calc(88px + env(safe-area-inset-bottom));

@@ -73,9 +73,15 @@
 		</form>
 	</div>
 
-	<div class="filter-bar">
+	<div class="filter-bar gap-2 overflow-x-auto" role="tablist" aria-label="Order status filter">
 		{#each statuses as s}
-			<a class="chip" class:selected={data.filter === s} href={'/orders?status=' + encodeURIComponent(s) + (data.q ? '&q=' + encodeURIComponent(data.q) : '')}>{s}</a>
+			<a
+				class="chip whitespace-nowrap shrink-0 text-xs px-3 py-1.5"
+				class:selected={data.filter === s}
+				role="tab"
+				aria-selected={data.filter === s}
+				href={'/orders?status=' + encodeURIComponent(s) + (data.q ? '&q=' + encodeURIComponent(data.q) : '')}
+			>{s}</a>
 		{/each}
 	</div>
 
