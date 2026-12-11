@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import type { ActionData } from './$types';
 	let { form }: { form: ActionData } = $props();
 </script>

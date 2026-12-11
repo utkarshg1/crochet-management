@@ -1,4 +1,4 @@
-﻿import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { db, ensureDb, readEnv } from './db';
 
 const SESSION_COOKIE = 'session';

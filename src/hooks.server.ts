@@ -1,4 +1,4 @@
-﻿import { getSessionCookieName, getSessionUser } from '#lib/server/auth';
+import { getSessionCookieName, getSessionUser } from '#lib/server/auth';
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {

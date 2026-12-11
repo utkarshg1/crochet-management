@@ -1,4 +1,4 @@
-﻿import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 import { db, ensureDb, monthStartISO, todayISO } from '#lib/server/db';
 import { fail } from '@sveltejs/kit';
 

@@ -1,4 +1,4 @@
-﻿export interface Customer { id: number; first_name: string; last_name: string | null; contact: string | null; created_at: string; }
+export interface Customer { id: number; first_name: string; last_name: string | null; contact: string | null; created_at: string; }
 export interface Task { id: number; title: string; category: string | null; due_date: string | null; order_id: number | null; completed: number; created_at: string; order_customer?: string | null; }
 export interface Order { id: number; customer_name: string; contact_channel: string | null; product_notes: string | null; due_date: string | null; advance_paid: number; total_price: number; status: string; customer_id: number | null; created_at: string; }
 export interface Yarn { id: number; name: string; brand: string | null; color: string | null; fiber_weight: string | null; quantity: number; unit: string; cost_per_unit: number; low_stock_threshold: number; product_code: string | null; created_at: string; }

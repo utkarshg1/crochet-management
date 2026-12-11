@@ -1,4 +1,4 @@
-﻿import { fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { createSession, findUserByUsername, getAllowedUsername, getSessionCookieName, getSessionCookieOptions, verifyPassword } from '#lib/server/auth';
 

@@ -1,4 +1,4 @@
-﻿import { redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
 import { deleteSession, getSessionCookieName, getSessionCookieOptions } from '#lib/server/auth';
 
