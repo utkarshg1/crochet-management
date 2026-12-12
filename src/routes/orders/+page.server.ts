@@ -75,25 +75,27 @@ export const actions: Actions = {
 		const total_price_input = Number(fd.get('total_price') || 0);
 		const total_price = cleanItems.length > 0 ? itemsTotal : total_price_input;
 
+			const shipping_charge = Math.max(0, Number(fd.get('shipping_charge') || 0));
 		const data = {
 			customer_name,
 			contact_channel: String(fd.get('contact_channel') || '').trim() || null,
 			product_notes: String(fd.get('product_notes') || '').trim() || null,
 			due_date: String(fd.get('due_date') || '').trim() || null,
 			advance_paid: Number(fd.get('advance_paid') || 0),
-			total_price,
+			total_price: Number((total_price + shipping_charge).toFixed(2)),
+			shipping_charge,
 			status: String(fd.get('status') || 'New'),
 			customer_id
 		};
 
 		let orderId = id ? Number(id) : 0;
 		if (id) {
-			await db.execute({ sql: `UPDATE orders SET customer_name=?, contact_channel=?, product_notes=?, due_date=?, advance_paid=?, total_price=?, status=?, customer_id=? WHERE id=?`,
-				args: [data.customer_name, data.contact_channel, data.product_notes, data.due_date, data.advance_paid, data.total_price, data.status, data.customer_id, orderId] });
+			await db.execute({ sql: `UPDATE orders SET customer_name=?, contact_channel=?, product_notes=?, due_date=?, advance_paid=?, total_price=?, shipping_charge=?, status=?, customer_id=? WHERE id=?`,
+				args: [data.customer_name, data.contact_channel, data.product_notes, data.due_date, data.advance_paid, data.total_price, data.shipping_charge, data.status, data.customer_id, orderId] });
 			await db.execute({ sql: `DELETE FROM order_items WHERE order_id=?`, args: [orderId] });
 		} else {
-			const ins = await db.execute({ sql: `INSERT INTO orders (customer_name, contact_channel, product_notes, due_date, advance_paid, total_price, status, customer_id) VALUES (?,?,?,?,?,?,?,?)`,
-				args: [data.customer_name, data.contact_channel, data.product_notes, data.due_date, data.advance_paid, data.total_price, data.status, data.customer_id] });
+			const ins = await db.execute({ sql: `INSERT INTO orders (customer_name, contact_channel, product_notes, due_date, advance_paid, total_price, shipping_charge, status, customer_id) VALUES (?,?,?,?,?,?,?,?,?)`,
+				args: [data.customer_name, data.contact_channel, data.product_notes, data.due_date, data.advance_paid, data.total_price, data.shipping_charge, data.status, data.customer_id] });
 			orderId = Number(ins.lastInsertRowid);
 		}
 		for (const it of cleanItems) {
@@ -131,7 +133,10 @@ export const actions: Actions = {
 			line_total: Number(it.line_total || 0)
 		}));
 
-		const rows = items.length > 0 ? items : [{ product_id: null, product_name: fallbackName, quantity: 1, line_total: totalInput }];
+		const shipRow = (await db.execute({ sql: `SELECT shipping_charge FROM orders WHERE id=?`, args: [orderId] })).rows[0] as any;
+		const ship = Number(shipRow?.shipping_charge || 0);
+		const rows = items.length > 0 ? [...items] : [{ product_id: null, product_name: fallbackName, quantity: 1, line_total: Math.max(0, totalInput - ship) }];
+		if (ship > 0) rows.push({ product_id: null, product_name: 'Shipping charges', quantity: 1, line_total: ship });
 		const rowsTotal = rows.reduce((a, r) => a + (Number(r.line_total) || 0), 0) || totalInput || amount;
 		let remaining = amount;
 

@@ -19,6 +19,7 @@
 	let fNotes = $state('');
 	let fDue = $state('');
 	let fAdvance = $state(0);
+	let fShipping = $state(0);
 	let fTotal = $state(0);
 	let fStatus = $state('New');
 	type LineItem = { product_id: string; product_name: string; quantity: number; unit_price: number };
@@ -29,8 +30,12 @@
 	let cStatus = $state('Paid');
 
 	function emptyItem(): LineItem { return { product_id: '', product_name: '', quantity: 1, unit_price: 0 }; }
-	function addItem() { fItems = [...fItems, emptyItem()]; }
-	function removeItem(i: number) { fItems = fItems.filter((_, idx) => idx !== i); recalcTotalFromItems(); }
+	function addItem() { fItems = [...fItems, emptyItem()]; recalcTotalFromItems(); }
+	function removeItem(i: number) {
+		const next = fItems.filter((_, idx) => idx !== i);
+		fItems = next.length > 0 ? next : [emptyItem()];
+		recalcTotalFromItems();
+	}
 	function onItemProductChange(i: number) {
 		const it = fItems[i];
 		const p = data.products.find((x: any) => String(x.id) === String(it.product_id));
@@ -42,12 +47,13 @@
 		recalcTotalFromItems();
 	}
 	function recalcTotalFromItems() {
-		if (fItems.length > 0) fTotal = Number(fItems.reduce((a, it) => a + (Number(it.quantity)||0) * (Number(it.unit_price)||0), 0).toFixed(2));
+		const itemsTotal = fItems.reduce((a, it) => a + (Number(it.quantity)||0) * (Number(it.unit_price)||0), 0);
+		fTotal = Number((itemsTotal + (Number(fShipping) || 0)).toFixed(2));
 	}
 
 	function openNew() {
 		editing = null;
-		fId = ''; fCustomerId=''; fName = ''; fChannel = ''; fNotes = ''; fDue = ''; fAdvance = 0; fTotal = 0; fStatus = 'New';
+		fId = ''; fCustomerId=''; fName = ''; fChannel = ''; fNotes = ''; fDue = ''; fAdvance = 0; fShipping = 0; fTotal = 0; fStatus = 'New';
 		fItems = [emptyItem()];
 		showForm = true;
 	}
@@ -55,9 +61,17 @@
 		editing = o;
 		fId = String(o.id); fCustomerId = o.customer_id ? String(o.customer_id) : ''; fName = o.customer_name || ''; fChannel = o.contact_channel || '';
 		fNotes = o.product_notes || ''; fDue = o.due_date || ''; fAdvance = Number(o.advance_paid || 0);
-		fTotal = Number(o.total_price || 0); fStatus = o.status || 'New';
+		fShipping = Number(o.shipping_charge || 0);
+		fStatus = o.status || 'New';
 		const items = (o.items || []).map((it: any) => ({ product_id: it.product_id ? String(it.product_id) : '', product_name: it.product_name || '', quantity: Number(it.quantity || 1), unit_price: Number(it.unit_price || 0) }));
-		fItems = items.length > 0 ? items : [emptyItem()];
+		if (items.length > 0) {
+			fItems = items;
+		} else {
+			// Legacy orders (no line items): seed one line so total stays auto-calculated
+			const legacyTotal = Math.max(0, Number(o.total_price || 0) - Number(o.shipping_charge || 0));
+			fItems = [{ product_id: '', product_name: o.product_notes || 'Custom order', quantity: 1, unit_price: legacyTotal }];
+		}
+		fTotal = Number((fItems.reduce((a, it) => a + (Number(it.quantity)||0) * (Number(it.unit_price)||0), 0) + (Number(fShipping)||0)).toFixed(2));
 		showForm = true;
 	}
 	function openConvert(o: any) {
@@ -136,6 +150,7 @@
 					{#if o.product_notes}<p class="order-notes">{o.product_notes}</p>{/if}
 					<div class="order-money">
 						<span>Total <strong>{money(o.total_price)}</strong></span>
+						{#if Number(o.shipping_charge || 0) > 0}<span class="muted">incl. shipping {money(o.shipping_charge)}</span>{/if}
 						<span class="muted">·</span>
 						<span>Advance <strong>{money(o.advance_paid)}</strong></span>
 						{#if Number(o.total_price) - Number(o.advance_paid) > 0}
@@ -266,9 +281,14 @@
 						<input id="o-adv" class="input" type="number" min="0" step="1" name="advance_paid" bind:value={fAdvance} />
 					</div>
 					<div class="field">
-						<label for="o-total">Total price (₹) {fItems.some((it) => it.product_name || it.product_id || Number(it.unit_price) > 0) ? '(auto)' : ''}</label>
-						<input id="o-total" class="input" type="number" min="0" step="1" name="total_price" bind:value={fTotal} readonly={fItems.some((it) => it.product_name || it.product_id || Number(it.unit_price) > 0)} />
+						<label for="o-ship">Shipping charges (₹) <span class="muted" style="font-weight:600;">(optional)</span></label>
+						<input id="o-ship" class="input" type="number" min="0" step="1" name="shipping_charge" bind:value={fShipping} oninput={recalcTotalFromItems} />
 					</div>
+				</div>
+				<div class="field">
+					<label for="o-total">Total price (₹) (auto)</label>
+					<input id="o-total" class="input input-readonly" type="number" min="0" step="1" name="total_price" bind:value={fTotal} readonly tabindex="-1" aria-readonly="true" />
+					<p class="muted" style="font-size:11px;margin:4px 0 0;">Calculated as line items total + shipping.</p>
 				</div>
 				<div class="sheet-actions">
 					{#if editing}
@@ -361,4 +381,5 @@
 	.line-total { display:flex; flex-direction:column; gap:4px; font-size:13px; color:#5a4a44; min-width:64px; }
 	.remove-btn { min-height:40px; padding:0 10px; color:#a06158; }
 	@media (max-width: 520px) { .item-sub { grid-template-columns: 1fr 1fr auto; } .line-total { order: 3; } .remove-btn { order: 4; } }
+.input-readonly { background:#f6f1ec; color:#6f655f; cursor:not-allowed; pointer-events:none; }
 </style>

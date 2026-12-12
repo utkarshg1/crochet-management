@@ -89,6 +89,7 @@ export async function ensureDb() {
 			due_date TEXT,
 			advance_paid REAL NOT NULL DEFAULT 0,
 			total_price REAL NOT NULL DEFAULT 0,
+			shipping_charge REAL NOT NULL DEFAULT 0,
 			status TEXT NOT NULL DEFAULT 'New',
 			customer_id INTEGER,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -171,6 +172,7 @@ export async function ensureDb() {
 		)`
 	]);
 	await ensureColumn(client, 'orders', 'customer_id', 'INTEGER');
+	await ensureColumn(client, 'orders', 'shipping_charge', 'REAL NOT NULL DEFAULT 0');
 	await ensureColumn(client, 'sales', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'total_amount', 'REAL NOT NULL DEFAULT 0');
 	await ensureColumn(client, 'yarns', 'product_code', 'TEXT');
