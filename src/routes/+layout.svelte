@@ -12,8 +12,8 @@
 		{ href: '/yarns', label: 'Yarns', icon: '🪡' },
 		{ href: '/products', label: 'Products', icon: '🧺' },
 		{ href: '/customers', label: 'Customers', icon: '👤' },
-		{ href: '/insights', label: 'Insights', icon: '📈' },
-		{ href: '/activity', label: 'Activity', icon: '📒' }
+		{ href: '/activity', label: 'Activity', icon: '📒' },
+		{ href: '/insights', label: 'Insights', icon: '📈' }
 	] as const;
 
 	let showSpinner = $state(false);
