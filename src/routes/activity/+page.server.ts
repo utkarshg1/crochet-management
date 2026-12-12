@@ -4,13 +4,14 @@ import { db, ensureDb, todayISO } from '#lib/server/db';
 export const load: PageServerLoad = async ({ url }) => {
 	await ensureDb();
 	const tab = url.searchParams.get('tab') || 'sales';
-	const [purchasesRes, salesRes, yarnsRes, productsRes, ordersRes, customersRes] = await Promise.all([
+	const [purchasesRes, salesRes, yarnsRes, productsRes, ordersRes, customersRes, categoriesRes] = await Promise.all([
 		db.execute(`SELECT p.*, y.name as yarn_name, y.unit as yarn_unit FROM purchases p LEFT JOIN yarns y ON y.id = p.yarn_id ORDER BY p.date DESC, p.id DESC LIMIT 100`),
 		db.execute(`SELECT s.*, o.customer_name as order_customer, c.first_name as cust_first, c.last_name as cust_last FROM sales s LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.date DESC, s.id DESC LIMIT 100`),
-		db.execute(`SELECT id, name, unit, color, quantity, cost_per_unit FROM yarns ORDER BY name ASC`),
+		db.execute(`SELECT y.id, y.name, y.unit, y.color, y.quantity, y.cost_per_unit, y.item_type, y.category_id, c.name as category_name FROM yarns y LEFT JOIN categories c ON c.id = y.category_id ORDER BY y.name ASC`),
 		db.execute(`SELECT id, title, default_price, ready_stock, product_type FROM products ORDER BY title ASC`),
 		db.execute(`SELECT id, customer_name, product_notes, total_price, customer_id FROM orders WHERE status IN ('New','In Progress','Ready','Delivered') ORDER BY id DESC LIMIT 100`),
-		db.execute(`SELECT id, first_name, last_name, contact FROM customers ORDER BY first_name ASC, last_name ASC`)
+		db.execute(`SELECT id, first_name, last_name, contact FROM customers ORDER BY first_name ASC, last_name ASC`),
+		db.execute(`SELECT id, name FROM categories ORDER BY lower(name) ASC`)
 	]);
 
 	const monthStart = new Date();
@@ -26,6 +27,7 @@ export const load: PageServerLoad = async ({ url }) => {
 		products: productsRes.rows as any[],
 		orders: ordersRes.rows as any[],
 		customers: customersRes.rows as any[],
+		categories: categoriesRes.rows as any[],
 		monthSales, monthSpend
 	};
 };
@@ -47,8 +49,17 @@ export const actions: Actions = {
 			const newName = String(fd.get('new_yarn_name') || '').trim();
 			if (newName) {
 				const unit = String(fd.get('new_yarn_unit') || 'skeins');
+				const categoryIdRaw = String(fd.get('new_category_id') || '').trim();
+				const category_id = categoryIdRaw ? Number(categoryIdRaw) : null;
+				let itemType = 'Yarn';
+				if (category_id) {
+					const cat = await db.execute({ sql: `SELECT name FROM categories WHERE id=?`, args: [category_id] });
+					itemType = String((cat.rows[0] as any)?.name || 'Yarn');
+				} else {
+					itemType = String(fd.get('new_item_type') || 'Yarn').trim() || 'Yarn';
+				}
 				const costPerUnit = quantity > 0 ? total_cost / quantity : 0;
-				const ins = await db.execute({ sql: `INSERT INTO yarns (name, unit, quantity, cost_per_unit) VALUES (?,?,?,?)`, args: [newName, unit, 0, costPerUnit] });
+				const ins = await db.execute({ sql: `INSERT INTO yarns (name, unit, quantity, cost_per_unit, item_type, category_id) VALUES (?,?,?,?,?,?)`, args: [newName, unit, 0, costPerUnit, itemType, category_id] });
 				yarnId = Number(ins.lastInsertRowid);
 			}
 		} else {

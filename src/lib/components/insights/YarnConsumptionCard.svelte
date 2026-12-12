@@ -9,7 +9,7 @@
 </script>
 
 {#if data.length === 0}
-	<div class="chart-empty">No yarn usage data yet. Link yarns to products and record sales to see consumption.</div>
+	<div class="chart-empty">No usage data yet. Link purchased materials to products and record sales to see consumption vs remaining stock.</div>
 {:else}
 	<div class="yarn-list">
 		{#each data as y (y.name)}

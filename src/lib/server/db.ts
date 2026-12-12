@@ -104,6 +104,7 @@ export async function ensureDb() {
 			cost_per_unit REAL NOT NULL DEFAULT 0,
 			low_stock_threshold REAL NOT NULL DEFAULT 1,
 			product_code TEXT,
+			item_type TEXT NOT NULL DEFAULT 'Yarn',
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
 		`CREATE TABLE IF NOT EXISTS products (
@@ -152,12 +153,37 @@ export async function ensureDb() {
 			user_id INTEGER NOT NULL,
 			expires_at TEXT NOT NULL,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS categories (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`
 	]);
 	await ensureColumn(client, 'orders', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'customer_id', 'INTEGER');
 	await ensureColumn(client, 'sales', 'total_amount', 'REAL NOT NULL DEFAULT 0');
 	await ensureColumn(client, 'yarns', 'product_code', 'TEXT');
+	await ensureColumn(client, 'yarns', 'item_type', "TEXT NOT NULL DEFAULT 'Yarn'");
+	await ensureColumn(client, 'yarns', 'category_id', 'INTEGER');
+	await ensureColumn(client, 'products', 'category_id', 'INTEGER');
+
+	// Seed/migrate categories from existing data (idempotent)
+	const defaults = ['Yarn', 'Product', 'Accessory', 'Packaging', 'Other'];
+	for (const name of defaults) {
+		try { await client.execute({ sql: `INSERT OR IGNORE INTO categories (name) VALUES (?)`, args: [name] }); } catch {}
+	}
+	try {
+		const yr = await client.execute(`SELECT DISTINCT item_type as name FROM yarns WHERE item_type IS NOT NULL AND TRIM(item_type) <> ''`);
+		for (const r of yr.rows as any[]) { const name = String(r.name || '').trim(); if (name) try { await client.execute({ sql: `INSERT OR IGNORE INTO categories (name) VALUES (?)`, args: [name] }); } catch {} }
+	} catch {}
+	try {
+		const pr = await client.execute(`SELECT DISTINCT category_size as name FROM products WHERE category_size IS NOT NULL AND TRIM(category_size) <> ''`);
+		for (const r of pr.rows as any[]) { const name = String(r.name || '').trim(); if (name) try { await client.execute({ sql: `INSERT OR IGNORE INTO categories (name) VALUES (?)`, args: [name] }); } catch {} }
+	} catch {}
+	// Backfill category_id from legacy fields where missing
+	try { await client.execute(`UPDATE yarns SET category_id = (SELECT id FROM categories WHERE lower(categories.name)=lower(yarns.item_type)) WHERE category_id IS NULL AND item_type IS NOT NULL AND TRIM(item_type) <> ''`); } catch {}
+	try { await client.execute(`UPDATE products SET category_id = (SELECT id FROM categories WHERE lower(categories.name)=lower(products.category_size)) WHERE category_id IS NULL AND category_size IS NOT NULL AND TRIM(category_size) <> ''`); } catch {}
 	initialized = true;
 }
 

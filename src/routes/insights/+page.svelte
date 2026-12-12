@@ -157,7 +157,7 @@
 			<div class="summary-card kpi">
 				<div class="summary-label">Total Spend</div>
 				<div class="summary-value">{fmtINR(ins.kpi.totalSpend)}</div>
-				<div class="summary-meta">Yarn {fmtINR(ins.kpi.spendYarn)} · Extras {fmtINR(ins.kpi.spendExtras)}</div>
+				<div class="summary-meta">{mode === 'cash' ? `All purchased items (by category in chart)` : `Yarn/materials (est.) ${fmtINR(ins.kpi.spendYarn)} · Extras ${fmtINR(ins.kpi.spendExtras)}`}</div>
 				<div class="summary-meta muted">{mode === 'cash' ? 'Cash basis' : 'Per-order estimate'}</div>
 			</div>
 
@@ -211,8 +211,8 @@
 
 		<section class="card chart-card">
 			<div class="card-head">
-				<h2 class="card-title" style="margin:0;">Yarn Usage & Stock</h2>
-				<p class="card-sub">Estimated used (from sales) vs remaining stock</p>
+				<h2 class="card-title" style="margin:0;">Material & Purchased Item Stock</h2>
+				<p class="card-sub">Estimated used (linked sales) vs remaining purchased stock</p>
 			</div>
 			<YarnConsumptionCard data={ins.yarnUsage} />
 		</section>

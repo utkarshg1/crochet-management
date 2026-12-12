@@ -11,7 +11,7 @@
 
 	// purchase form
 	let pId = $state(''); let pDate = $state(''); let pSupplier = $state(''); let pYarnMode = $state<'existing'|'new'>('existing');
-	let pYarnId = $state(''); let pNewYarnName = $state(''); let pNewYarnUnit = $state('skeins');
+	let pYarnId = $state(''); let pNewYarnName = $state(''); let pNewYarnUnit = $state('skeins'); let pNewCategoryId = $state('');
 	let pQty = $state(1); let pCost = $state(0); let pUnitCost = $state(0); let pNotes = $state('');
 
 	// sale form
@@ -25,12 +25,12 @@
 	function customerLabel(s: any) { if (s.cust_first) return nameOf({first_name:s.cust_first,last_name:s.cust_last}); return s.order_customer || null; }
 
 	function openNewPurchase() {
-		editingPurchase = null; pId=''; pDate=data.today; pSupplier=''; pYarnMode='existing'; pYarnId=''; pNewYarnName=''; pNewYarnUnit='skeins';
+		editingPurchase = null; pId=''; pDate=data.today; pSupplier=''; pYarnMode='existing'; pYarnId=''; pNewYarnName=''; pNewYarnUnit='skeins'; pNewCategoryId='';
 		pQty=1; pCost=0; pUnitCost=0; pNotes=''; showPurchase = true;
 	}
 	function openEditPurchase(p: any) {
 		editingPurchase = p; pId=String(p.id); pDate=p.date||data.today; pSupplier=p.supplier||''; pYarnMode='existing'; pYarnId=p.yarn_id?String(p.yarn_id):'';
-		pNewYarnName=''; pNewYarnUnit='skeins'; pQty=Number(p.quantity||0); pCost=Number(p.total_cost||0);
+		pNewYarnName=''; pNewYarnUnit='skeins'; pNewCategoryId=''; pQty=Number(p.quantity||0); pCost=Number(p.total_cost||0);
 		pUnitCost = pQty > 0 ? Number((pCost / pQty).toFixed(2)) : 0; pNotes=p.notes||''; showPurchase = true;
 	}
 
@@ -116,7 +116,7 @@
 			<div class="summary-value" style="font-size:20px;">{money(data.monthSales)}</div>
 		</div>
 		<div class="summary-card accent">
-			<div class="summary-label">Yarn spend</div>
+			<div class="summary-label">Purchase spend</div>
 			<div class="summary-value" style="font-size:20px;">{money(data.monthSpend)}</div>
 		</div>
 		<div class="summary-card" style="grid-column: span 2;">
@@ -140,7 +140,7 @@
 					<button class="card row-btn" type="button" onclick={() => openEditPurchase(p)}>
 						<div class="list-item-main">
 							<div class="row-top">
-								<p class="list-item-title">{p.yarn_name || 'Yarn purchase'}</p>
+								<p class="list-item-title">{p.yarn_name || 'Purchased item'}</p>
 								<span class="amount spend">-{money(p.total_cost)}</span>
 							</div>
 							<div class="list-item-meta">
@@ -199,29 +199,29 @@
 					</div>
 					<div class="field">
 						<label for="pu-supplier">Supplier / shop</label>
-						<input id="pu-supplier" class="input" name="supplier" bind:value={pSupplier} placeholder="e.g. Local yarn shop" />
+						<input id="pu-supplier" class="input" name="supplier" bind:value={pSupplier} placeholder="e.g. Local shop / online store" />
 					</div>
 				</div>
 				<div class="field">
-					<label>Yarn</label>
+					<label>Purchased item (yarn/supply/product)</label>
 					<div class="chips" style="margin-bottom:8px;">
 						<button type="button" class="chip" class:selected={pYarnMode === 'existing'} onclick={() => (pYarnMode = 'existing')}>Pick existing</button>
-						<button type="button" class="chip" class:selected={pYarnMode === 'new'} onclick={() => (pYarnMode = 'new')}>+ New yarn</button>
+						<button type="button" class="chip" class:selected={pYarnMode === 'new'} onclick={() => (pYarnMode = 'new')}>+ New item</button>
 					</div>
 					<input type="hidden" name="yarn_mode" value={pYarnMode} />
 					{#if pYarnMode === 'existing'}
 						<select class="input" name="yarn_id" bind:value={pYarnId} onchange={onYarnSelect}>
-							<option value="">Select a yarn...</option>
-							{#each data.yarns as y}<option value={y.id}>{y.name} ({Number(y.quantity)} {y.unit})</option>{/each}
+							<option value="">Select an item...</option>
+							{#each data.yarns as y}<option value={y.id}>{y.name} ({y.category_name || y.item_type || 'Uncategorized'} · {Number(y.quantity)} {y.unit})</option>{/each}
 						</select>
 					{:else}
 						<div class="field-row">
-							<input class="input" name="new_yarn_name" bind:value={pNewYarnName} placeholder="New yarn name" />
+							<input class="input" name="new_yarn_name" bind:value={pNewYarnName} placeholder="New item name" />
 							<select class="input" name="new_yarn_unit" bind:value={pNewYarnUnit}>
 								<option>skeins</option><option>balls</option><option>grams</option><option>cones</option>
 							</select>
 						</div>
-						<p class="muted" style="font-size:12px;margin:6px 0 0;">New yarn will be created and stock will be added automatically.</p>
+						<p class="muted" style="font-size:12px;margin:6px 0 0;">New item will be created and stock will be added automatically.</p>
 					{/if}
 				</div>
 				<div class="field-row">
@@ -242,7 +242,7 @@
 					<label for="pu-notes">Notes</label>
 					<textarea id="pu-notes" class="input" name="notes" bind:value={pNotes} placeholder="Optional notes"></textarea>
 				</div>
-				<p class="muted" style="font-size:12px;margin:0;">Saving will add the quantity to the yarn's stock.</p>
+				<p class="muted" style="font-size:12px;margin:0;">Saving will add the quantity to the selected item's stock.</p>
 				<div class="sheet-actions">
 					{#if editingPurchase}
 						<button type="button" class="btn btn-danger" onclick={() => { if(confirm('Delete this purchase? This will also reverse its stock effect.')) (document.getElementById('del-purchase') as HTMLFormElement).requestSubmit(); }}>Delete</button>
@@ -365,4 +365,6 @@
 	.note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 	.pending-box { padding: 10px 12px; background: #fff5db; border: 1px solid #f3e6c2; color: #9a6b10; border-radius: 10px; font-size: 13px; }
 	.pending-inline { margin-top: 6px; font-size: 12px; color: #b07a18; font-weight: 700; }
+.label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+	.link-small { font-size:12px; font-weight:700; color: var(--rose-600, #a86e67); text-decoration:none; }
 </style>

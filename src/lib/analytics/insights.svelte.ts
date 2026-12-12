@@ -43,6 +43,9 @@ export interface YarnRow {
 	unit: string;
 	cost_per_unit: number;
 	low_stock_threshold: number;
+	item_type?: string | null;
+	category_id?: number | null;
+	category_name?: string | null;
 }
 export interface OrderRow {
 	id: number;
@@ -250,8 +253,12 @@ function saleCategory(s: SaleRow, productMap: Map<number, ProductRow>): string {
 	return 'Uncategorized';
 }
 
-function expenseType(p: PurchaseRow): 'Yarn' | 'Packaging' | 'Accessories/Findings' | 'Other' {
-	if (p.yarn_id) return 'Yarn';
+function expenseType(p: PurchaseRow, yarnMap: Map<number, YarnRow>): string {
+	if (p.yarn_id) {
+		const y = yarnMap.get(Number(p.yarn_id));
+		const name = String(y?.category_name || y?.item_type || '').trim();
+		if (name) return name;
+	}
 	const text = `${p.notes || ''} ${p.supplier || ''}`.toLowerCase();
 	if (/packag|box|bag|wrap|ribbon|label|tag/.test(text)) return 'Packaging';
 	if (/accessor|finding|button|bead|hook|needle|zip|clasp|ring|eye|keychain/.test(text)) return 'Accessories/Findings';
@@ -318,9 +325,10 @@ export function computeInsights(input: {
 	const deliveredCount = filteredSales.length; // sales records = delivered/recorded sales
 	const avgOrderValue = deliveredCount > 0 ? totalSales / deliveredCount : 0;
 
-	const spendYarn = filteredPurchases.filter((p) => expenseType(p) === 'Yarn').reduce((a, p) => a + Number(p.total_cost || 0), 0);
-	const spendExtras = filteredPurchases.filter((p) => expenseType(p) !== 'Yarn').reduce((a, p) => a + Number(p.total_cost || 0), 0);
-	const cashSpend = spendYarn + spendExtras;
+	const spendMaterials = filteredPurchases.reduce((a, p) => a + Number(p.total_cost || 0), 0);
+	const spendYarn = filteredPurchases.filter((p) => String(expenseType(p, yarnMap)).toLowerCase() === 'yarn').reduce((a, p) => a + Number(p.total_cost || 0), 0);
+	const spendExtras = Math.max(0, spendMaterials - spendYarn);
+	const cashSpend = spendMaterials;
 
 	// accrual spend: estimated yarn cost + packaging/extras cost of delivered (filtered) sales
 	let accrualYarnCost = 0;
@@ -412,7 +420,7 @@ export function computeInsights(input: {
 
 	// expense breakdown (always cash spend breakdown, informative)
 	const expMap = new Map<string, number>();
-	for (const p of filteredPurchases) { const t = expenseType(p); expMap.set(t, (expMap.get(t) || 0) + Number(p.total_cost || 0)); }
+	for (const p of filteredPurchases) { const t = expenseType(p, yarnMap); expMap.set(t, (expMap.get(t) || 0) + Number(p.total_cost || 0)); }
 	// in accrual mode, show yarn/accrual estimate as Yarn + extras 0
 	const expenseSlices: ExpenseSlice[] = (filters.mode === 'cash'
 		? Array.from(expMap.entries()).map(([name, value]) => ({ name, value }))
@@ -486,7 +494,7 @@ export function computeInsights(input: {
 	const hasData = totalSales > 0 || cashSpend > 0 || filteredPurchases.length > 0 || filteredSales.length > 0;
 
 	return {
-		kpi: { netProfit, marginPct, prevNetProfit, deltaPct, totalSales, deliveredCount, avgOrderValue, totalSpend, spendYarn: filters.mode === 'cash' ? spendYarn : accrualYarnCost, spendExtras: filters.mode === 'cash' ? spendExtras : accrualExtras, topWinnerName, topWinnerUnits, topWinnerProfit },
+		kpi: { netProfit, marginPct, prevNetProfit, deltaPct, totalSales, deliveredCount, avgOrderValue, totalSpend, spendYarn: filters.mode === 'cash' ? spendMaterials : accrualYarnCost, spendExtras: filters.mode === 'cash' ? 0 : accrualExtras, topWinnerName, topWinnerUnits, topWinnerProfit },
 		trend,
 		categories: categoryPoints,
 		expenses: expenseSlices,

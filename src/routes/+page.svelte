@@ -61,9 +61,9 @@
 			<div class="summary-meta">in the queue</div>
 		</div>
 		<div class="summary-card green">
-			<div class="summary-label">Low stock yarns</div>
+			<div class="summary-label">Low stock items</div>
 			<div class="summary-value">{data.lowStockCount}</div>
-			<div class="summary-meta">need restock love</div>
+			<div class="summary-meta">purchased items to restock</div>
 		</div>
 		<div class="summary-card">
 			<div class="summary-label">This month</div>

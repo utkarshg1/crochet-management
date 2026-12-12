@@ -8,17 +8,18 @@
 
 	let fId = $state('');
 	let fTitle = $state('');
-	let fCategory = $state('');
+	let fCategoryId = $state('');
 	let fPrice = $state(0);
 	let fStock = $state(0);
 	let fType = $state('Ready-Made');
 
 	function openNew() {
-		editing = null; fId=''; fTitle=''; fCategory=''; fPrice=0; fStock=0; fType='Ready-Made'; showForm = true;
+		editing = null; fId=''; fTitle=''; fCategoryId=''; fPrice=0; fStock=0; fType='Ready-Made'; showForm = true;
 	}
 	function openEdit(p: any) {
 		editing = p;
-		fId=String(p.id); fTitle=p.title||''; fCategory=p.category_size||''; fPrice=Number(p.default_price||0);
+		fId=String(p.id); fTitle=p.title||''; fCategoryId=p.category_id ? String(p.category_id) : '';
+		fPrice=Number(p.default_price||0);
 		fStock=Number(p.ready_stock||0); fType=p.product_type||'Ready-Made';
 		showForm = true;
 	}
@@ -34,6 +35,7 @@
 			<h1 class="page-title">Products</h1>
 			<p class="page-sub">Your catalog & ready stock.</p>
 		</div>
+		<a class="btn btn-soft btn-sm" href="/categories">Categories</a>
 	</div>
 
 	<div class="search-wrap">
@@ -58,7 +60,7 @@
 						<div class="list-item-main">
 							<p class="list-item-title">{p.title}</p>
 							<div class="list-item-meta">
-								{#if p.category_size}<span>{p.category_size}</span>{/if}
+								{#if p.category_name || p.category_size}<span>{p.category_name || p.category_size}</span>{/if}
 								<span class="pill {typePillClass(p.product_type)}">{p.product_type}</span>
 							</div>
 						</div>
@@ -112,8 +114,19 @@
 				</div>
 				<div class="field-row">
 					<div class="field">
-						<label for="p-cat">Category / size</label>
-						<input id="p-cat" class="input" name="category_size" bind:value={fCategory} placeholder="e.g. Amigurumi, S" />
+						<div class="label-row">
+							<label for="p-cat">Category</label>
+							<a class="link-small" href="/categories">Manage</a>
+						</div>
+						<select id="p-cat" class="input" name="category_id" bind:value={fCategoryId}>
+							<option value="">No category</option>
+							{#each data.categories as c (c.id)}
+								<option value={String(c.id)}>{c.name}</option>
+							{/each}
+						</select>
+						{#if data.categories.length === 0}
+							<p class="muted" style="font-size:12px;margin:6px 0 0;">No categories yet. Tap Manage to add one.</p>
+						{/if}
 					</div>
 					<div class="field">
 						<label for="p-type">Type</label>
@@ -162,4 +175,6 @@
 	.stock-info { display: flex; align-items: baseline; gap: 6px; }
 	.stock-num { font-size: 22px; font-weight: 800; color: #3a2f2b; }
 	.stock-unit { font-size: 13px; color: var(--muted); font-weight: 600; }
+.label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+	.link-small { font-size:12px; font-weight:700; color: var(--rose-600, #a86e67); text-decoration:none; }
 </style>
