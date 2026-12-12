@@ -21,14 +21,34 @@
 	let fAdvance = $state(0);
 	let fTotal = $state(0);
 	let fStatus = $state('New');
+	type LineItem = { product_id: string; product_name: string; quantity: number; unit_price: number };
+	let fItems = $state<LineItem[]>([]);
 
 	// convert form
 	let cAmount = $state(0);
 	let cStatus = $state('Paid');
 
+	function emptyItem(): LineItem { return { product_id: '', product_name: '', quantity: 1, unit_price: 0 }; }
+	function addItem() { fItems = [...fItems, emptyItem()]; }
+	function removeItem(i: number) { fItems = fItems.filter((_, idx) => idx !== i); recalcTotalFromItems(); }
+	function onItemProductChange(i: number) {
+		const it = fItems[i];
+		const p = data.products.find((x: any) => String(x.id) === String(it.product_id));
+		if (p) {
+			it.product_name = p.title || it.product_name;
+			if (!it.unit_price) it.unit_price = Number(p.default_price || 0);
+		}
+		fItems = [...fItems];
+		recalcTotalFromItems();
+	}
+	function recalcTotalFromItems() {
+		if (fItems.length > 0) fTotal = Number(fItems.reduce((a, it) => a + (Number(it.quantity)||0) * (Number(it.unit_price)||0), 0).toFixed(2));
+	}
+
 	function openNew() {
 		editing = null;
 		fId = ''; fCustomerId=''; fName = ''; fChannel = ''; fNotes = ''; fDue = ''; fAdvance = 0; fTotal = 0; fStatus = 'New';
+		fItems = [emptyItem()];
 		showForm = true;
 	}
 	function openEdit(o: any) {
@@ -36,6 +56,8 @@
 		fId = String(o.id); fCustomerId = o.customer_id ? String(o.customer_id) : ''; fName = o.customer_name || ''; fChannel = o.contact_channel || '';
 		fNotes = o.product_notes || ''; fDue = o.due_date || ''; fAdvance = Number(o.advance_paid || 0);
 		fTotal = Number(o.total_price || 0); fStatus = o.status || 'New';
+		const items = (o.items || []).map((it: any) => ({ product_id: it.product_id ? String(it.product_id) : '', product_name: it.product_name || '', quantity: Number(it.quantity || 1), unit_price: Number(it.unit_price || 0) }));
+		fItems = items.length > 0 ? items : [emptyItem()];
 		showForm = true;
 	}
 	function openConvert(o: any) {
@@ -101,6 +123,16 @@
 						</div>
 						<span class="pill {pillClass(o.status)}">{o.status}</span>
 					</div>
+					{#if o.items && o.items.length > 0}
+						<div class="order-items">
+							{#each o.items as it}
+								<div class="order-item-row">
+									<span class="order-item-name">{it.product_name}</span>
+									<span class="order-item-meta">x{Number(it.quantity || 1)} · {money(it.line_total || (Number(it.quantity||1)*Number(it.unit_price||0)))}</span>
+								</div>
+							{/each}
+						</div>
+					{/if}
 					{#if o.product_notes}<p class="order-notes">{o.product_notes}</p>{/if}
 					<div class="order-money">
 						<span>Total <strong>{money(o.total_price)}</strong></span>
@@ -176,8 +208,45 @@
 					<input type="hidden" name="contact_channel" value={fChannel} />
 				</div>
 				<div class="field">
-					<label for="o-notes">Product / custom notes</label>
-					<textarea id="o-notes" class="input" name="product_notes" bind:value={fNotes} placeholder="What are you making? Colors, size, details..."></textarea>
+					<div class="label-row">
+						<label>Products</label>
+						<button type="button" class="btn btn-soft btn-sm" onclick={addItem}>+ Add product</button>
+					</div>
+					<div class="items-editor">
+						{#each fItems as it, i (i)}
+							<div class="item-row">
+								<div class="item-main">
+									<select class="input" name="item_product_id" bind:value={it.product_id} onchange={() => onItemProductChange(i)}>
+										<option value="">Custom item</option>
+										{#each data.products as p (p.id)}
+											<option value={String(p.id)}>{p.title}{p.default_price ? ' - ' + money(p.default_price) : ''}</option>
+										{/each}
+									</select>
+									<input class="input" name="item_name" bind:value={it.product_name} placeholder="Product name / details" oninput={() => recalcTotalFromItems()} />
+								</div>
+								<div class="item-sub">
+									<label class="mini-label">Qty
+										<input class="input" type="number" min="1" step="1" name="item_qty" bind:value={it.quantity} oninput={recalcTotalFromItems} />
+									</label>
+									<label class="mini-label">Price (₹)
+										<input class="input" type="number" min="0" step="1" name="item_price" bind:value={it.unit_price} oninput={recalcTotalFromItems} />
+									</label>
+									<div class="line-total">
+										<span class="mini-label">Line</span>
+										<strong>{money((Number(it.quantity)||0) * (Number(it.unit_price)||0))}</strong>
+									</div>
+									{#if fItems.length > 1}
+										<button type="button" class="btn btn-ghost btn-sm remove-btn" aria-label="Remove item" onclick={() => removeItem(i)}>✕</button>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+					<p class="muted" style="font-size:11px;margin:6px 0 0;">Add multiple products with quantity. Total auto-calculates from items.</p>
+				</div>
+				<div class="field">
+					<label for="o-notes">Notes / custom details</label>
+					<textarea id="o-notes" class="input" name="product_notes" bind:value={fNotes} placeholder="Colors, size, delivery notes..."></textarea>
 				</div>
 				<div class="field-row">
 					<div class="field">
@@ -197,8 +266,8 @@
 						<input id="o-adv" class="input" type="number" min="0" step="1" name="advance_paid" bind:value={fAdvance} />
 					</div>
 					<div class="field">
-						<label for="o-total">Total price (₹)</label>
-						<input id="o-total" class="input" type="number" min="0" step="1" name="total_price" bind:value={fTotal} />
+						<label for="o-total">Total price (₹) {fItems.some((it) => it.product_name || it.product_id || Number(it.unit_price) > 0) ? '(auto)' : ''}</label>
+						<input id="o-total" class="input" type="number" min="0" step="1" name="total_price" bind:value={fTotal} readonly={fItems.some((it) => it.product_name || it.product_id || Number(it.unit_price) > 0)} />
 					</div>
 				</div>
 				<div class="sheet-actions">
@@ -279,4 +348,17 @@
 	.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 	.status-row { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--border); }
 	.pending-box { padding: 10px 12px; background: #fff5db; border: 1px solid #f3e6c2; color: #9a6b10; border-radius: 10px; font-size: 13px; }
+	.order-items { display:flex; flex-direction:column; gap:6px; padding:8px 10px; background:#fbf7f3; border-radius:10px; }
+	.order-item-row { display:flex; justify-content:space-between; gap:10px; font-size:12px; }
+	.order-item-name { color:#4f4540; font-weight:600; }
+	.order-item-meta { color: var(--muted); white-space:nowrap; }
+	.label-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+	.items-editor { display:flex; flex-direction:column; gap:10px; }
+	.item-row { padding:10px; border:1px solid var(--border); border-radius:12px; background:#fffaf8; display:flex; flex-direction:column; gap:8px; }
+	.item-main { display:flex; flex-direction:column; gap:8px; }
+	.item-sub { display:grid; grid-template-columns: 80px 1fr auto auto; gap:8px; align-items:end; }
+	.mini-label { display:flex; flex-direction:column; gap:4px; font-size:11px; color:var(--muted); font-weight:700; }
+	.line-total { display:flex; flex-direction:column; gap:4px; font-size:13px; color:#5a4a44; min-width:64px; }
+	.remove-btn { min-height:40px; padding:0 10px; color:#a06158; }
+	@media (max-width: 520px) { .item-sub { grid-template-columns: 1fr 1fr auto; } .line-total { order: 3; } .remove-btn { order: 4; } }
 </style>
